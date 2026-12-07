@@ -79,6 +79,7 @@ impl BuilderParts {
             card_trouble: None,
             after_sleep: false,
             storage_kept: false,
+            started_asleep: false,
             secrets_unreadable: false,
             secrets_opened: false,
             secrets_unopened: Vec::new(),

@@ -385,7 +385,10 @@ after the callback, chains bounded at 8 hops, `screens-input.md` section 3).
   no home or book opens, and nothing is shown before the sleep screen. The device is then put to
   sleep at once: the sleep screen opens anew, hears `event.suspend`, may fetch what it shows (a
   request raises `event.network_wanted` as ever) and asks again. The shell powers off once the
-  kernel no longer holds the sleep (`SLEEP_WAIT_MS` at most). A press of the power button during
+  kernel no longer holds the sleep, 60 s at most. In this start a request queued for a network
+  holds the sleep too (in an ordinary one it does not), and in every sleep a picture being
+  decoded (`command.image_prepare`) holds it, so the sleep screen's new picture is drawn before
+  the power goes. A press of the power button during
   this start ends it in an ordinary start, which ends the sleep. No timer is armed with the battery
   at or below 20 %. Unknown flag bits stay `ERR_INVALID`.
 

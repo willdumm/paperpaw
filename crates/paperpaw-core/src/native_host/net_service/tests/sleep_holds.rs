@@ -85,3 +85,23 @@ fn the_cables_server_wants_no_network_and_one_on_the_network_does() {
     serve_on(&fake, 2, 8080);
     assert_eq!(*fake.demand.borrow(), [true]);
 }
+
+/// A quiet start (`Kernel::start_asleep`) waits for a request queued for a
+/// network too: the sleep screen it was woken for fetches over the network
+/// the manager brings up for it.
+#[test]
+fn a_quiet_start_waits_for_a_request_queued_for_a_network() {
+    let fake = Rc::new(Fake::x4());
+    fake.network.set(false);
+    let mut kernel = kernel_with(&fake);
+    kernel.started_asleep = true;
+    assert!(!kernel.holds_sleep());
+    let id = request(&fake, OWNER, &get(1)).unwrap();
+    assert!(fake.started.borrow().is_empty(), "queued");
+    assert!(kernel.holds_sleep(), "queued, in a quiet start");
+    fake.network.set(true);
+    kernel.started_asleep = false;
+    assert!(!kernel.holds_sleep(), "queued, in an ordinary start");
+    kernel.started_asleep = true;
+    let _ = id;
+}

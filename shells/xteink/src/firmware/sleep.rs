@@ -20,6 +20,10 @@ const RELEASE_NAP_MS: u64 = 250;
 /// online wake (the CrossPoint fork's rule): the sleep screen stays as it is.
 const ONLINE_WAKE_PERCENT: u8 = 20;
 
+/// How long a quiet start (woken by the timer) waits for the sleep screen to
+/// join Wi-Fi, fetch and draw before the power goes again.
+const ONLINE_WAIT_MS: u64 = 60_000;
+
 impl Firmware {
     /// On battery the processor sleeps until there is something to do or
     /// the buttons are to be read again; on USB it stays in reach of the
@@ -258,7 +262,6 @@ impl Firmware {
         Some(at.millis().saturating_sub(now().0))
     }
 
-
     /// Sleeps lightly until the power button wakes the reader (`true`:
     /// awake again, where it was), or until it is time to switch it off
     /// (`false`: the caller does). The panel keeps its picture, the radios
@@ -337,7 +340,15 @@ impl Firmware {
     /// the press that put it to sleep held on) ends it with the escape
     /// taken (`state.escape`): the caller switches off.
     pub(super) fn finish_work(&mut self) -> bool {
-        let until = now().0 + SLEEP_WAIT_MS;
+        // Woken by the timer: Wi-Fi is joined, the sleep screen fetched,
+        // decoded and drawn in this wait.
+        let online = self.kernel.started_asleep();
+        let until = now().0
+            + if online {
+                ONLINE_WAIT_MS
+            } else {
+                SLEEP_WAIT_MS
+            };
         if self.kernel.holds_sleep() {
             info!("sleep: finishing work first");
         }
@@ -356,6 +367,9 @@ impl Firmware {
             self.tick();
             self.delay.delay_millis(POLL_MS as u32);
         }
+        // The frame the work drew (the sleep screen's picture fetched) is on
+        // the panel before the power goes.
+        self.settle_frame();
         true
     }
 

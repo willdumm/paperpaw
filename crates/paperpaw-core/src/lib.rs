@@ -326,6 +326,9 @@ pub struct Kernel {
     /// [`KernelBuilder::after_sleep`]): [`events::RESUME`] follows
     /// [`events::STARTED`].
     after_sleep: bool,
+    /// This start is a quiet one ([`Kernel::start_asleep`]): going to sleep
+    /// waits for the sleep screen to fetch and draw ([`Kernel::holds_sleep`]).
+    started_asleep: bool,
     /// The wake told last was one the storage came through as it was left
     /// ([`Kernel::resume_storage_kept`]): the library is not walked again
     /// for it.
@@ -513,6 +516,7 @@ impl Kernel {
         let _running = self.shared.meter.enter(meter::CORE);
         self.prepare_start(now);
         self.after_sleep = false;
+        self.started_asleep = true;
         self.output.emit(&events::STARTED, ());
         self.count_free_again(now);
         // The bonds read with the secrets, for every plugin to see.

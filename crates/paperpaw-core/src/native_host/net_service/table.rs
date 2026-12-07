@@ -142,6 +142,18 @@ impl NetTable {
             .is_ok_and(|inner| inner.reqs.iter().any(|r| r.state == State::Running))
     }
 
+    /// Whether a request is not yet told its end, also one queued for a
+    /// network: what a quiet start waits for (`Kernel::holds_sleep`), where
+    /// the network is brought up for it.
+    pub(crate) fn request_open(&self) -> bool {
+        self.inner.try_borrow().is_ok_and(|inner| {
+            inner
+                .reqs
+                .iter()
+                .any(|r| matches!(r.state, State::Queued | State::Running | State::Done))
+        })
+    }
+
     /// Whether a server listens on the network (the cable's is not counted):
     /// with a request running, what puts the sleep off
     /// (`Kernel::busy_at_sleep`).

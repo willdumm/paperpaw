@@ -365,9 +365,7 @@ impl<'a> Place<'a> {
     /// The device can show the sleep screen again online while it sleeps
     /// (`command.show_again` flag `online`, a full wake and a quiet start).
     pub(crate) fn wake_online(&self) -> bool {
-        self.shared
-            .caps
-            .has(paperpaw_sdk::Capability::WAKE_ONLINE)
+        self.shared.caps.has(paperpaw_sdk::Capability::WAKE_ONLINE)
     }
 
     /// What the panel can do, and how the last frame went (see

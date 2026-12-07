@@ -194,9 +194,28 @@ impl Kernel {
     /// jobs (they go on at the next start). A shell that cuts the power on
     /// sleep keeps going until they are answered or a while has passed,
     /// then sleeps anyway.
+    ///
+    /// Pictures being decoded hold it too: the sleep screen's, fetched as
+    /// it fell asleep, is drawn before the power goes. A quiet start
+    /// ([`Kernel::start_asleep`]) also waits for a request queued for a
+    /// network (the network manager brings one up for it): the sleep screen
+    /// it was woken for fetches in that time.
     pub fn holds_sleep(&self) -> bool {
+        use crate::native_host::net_service::NetTable;
         self.io.http.busy()
-            || self.native_net(crate::native_host::net_service::NetTable::request_running)
+            || self.native_net(NetTable::request_running)
+            || (self.started_asleep && self.native_net(NetTable::request_open))
+            || self
+                .shared
+                .native_instances
+                .hosts()
+                .is_some_and(|hosts| hosts.images().prepare_pending())
+    }
+
+    /// Whether this start is a quiet one ([`Kernel::start_asleep`]).
+    #[must_use]
+    pub const fn started_asleep(&self) -> bool {
+        self.started_asleep
     }
 
     /// What `core.net`'s table says (`ask`), `false` where the service is
