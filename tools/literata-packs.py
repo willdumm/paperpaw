@@ -48,7 +48,7 @@ FACES = [
 
 def pack(file, weight, sizes, out):
     subprocess.run([str(FONTGEN), str(FONTS / file), str(out), "--sizes", sizes,
-                    "--chars", "latin,ligatures", "--hinting", "none",
+                    "--chars", "latin,ligatures,fractions", "--hinting", "none",
                     "--axis", f"wght={weight}"], check=True)
 
 

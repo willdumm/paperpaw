@@ -203,6 +203,21 @@ fn text_faces_hold_all_of_the_latin_set() {
     }
 }
 
+/// The vulgar fractions of recipes (⅓ ⅔ ⅛ ⅝) are drawn by every text face
+/// as themselves, not as `?`; PaperPaw Sans has the others too (⅕ ⅙ …).
+#[test]
+fn text_faces_draw_the_vulgar_fractions() {
+    let contributions = registered();
+    for &id in text_faces(LEAN_DEFAULT_FONTS) {
+        let face = &font(&contributions, id).font;
+        for ch in ['⅓', '⅔', '⅛', '⅝'] {
+            assert!(face.has_char(ch), "{id} lacks {ch}");
+        }
+    }
+    let sans = &font(&contributions, &SOURCE_SANS).font;
+    assert!(sans.has_char('⅕') && sans.has_char('⅙'));
+}
+
 /// Ink of `ch` at 32 px: the sum of its pixels' coverage.
 #[cfg(feature = "outline")]
 fn ink(face: &Font, ch: char) -> u64 {

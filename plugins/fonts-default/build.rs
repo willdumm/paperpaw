@@ -94,11 +94,13 @@ fn main() {
         let data = std::fs::read(path).unwrap_or_else(|e| panic!("{path}: {e}"));
         let font = paperpaw_text::OutlineFont::new(data, &[("wght", weight)])
             .unwrap_or_else(|e| panic!("{path}: {e}"));
-        // Latin, and the ligatures where the font has them.
+        // Latin, and the ligatures and vulgar fractions where the font has them.
         let charset = paperpaw_text::charset::chars;
-        let ligatures = charset(paperpaw_text::charset::named("ligatures").unwrap_or(&[]))
+        let named = |set| paperpaw_text::charset::named(set).unwrap_or(&[]);
+        let extras = charset(named("ligatures"))
+            .chain(charset(named("fractions")))
             .filter(|ch| font.has_char(*ch));
-        let chars = charset(paperpaw_text::charset::named("latin").unwrap_or(&[])).chain(ligatures);
+        let chars = charset(named("latin")).chain(extras);
         let pack = if name == UI {
             let pack = with_display(&font, &sizes, chars.clone(), hinting, true);
             // Packed: well under what the plain one takes (and, each glyph read

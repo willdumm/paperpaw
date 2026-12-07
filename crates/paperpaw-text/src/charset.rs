@@ -25,6 +25,15 @@ const LATIN: &[RangeInclusive<char>] = &[
 )]
 const LIGATURES: &[RangeInclusive<char>] = &['\u{fb00}'..='\u{fb04}'];
 
+/// The vulgar fractions (Number Forms): ⅓ ⅛ and the rest, for recipes and
+/// measures (¼ ½ ¾ are in the Latin set). Added to a pack where a font has
+/// them, as the ligatures are: Literata has only ⅓ ⅔ ⅛ ⅜ ⅝ ⅞.
+#[allow(
+    clippy::single_range_in_vec_init,
+    reason = "a set of ranges, of one here"
+)]
+const FRACTIONS: &[RangeInclusive<char>] = &['\u{2150}'..='\u{215f}'];
+
 /// Cyrillic (Russian, Ukrainian, Bulgarian, Serbian and more), for packs
 /// added to fonts made for Latin, and the modifier letter apostrophe of
 /// Ukrainian and Belarusian.
@@ -91,9 +100,10 @@ const HANGUL_JAMO: &[RangeInclusive<char>] = &['\u{3131}'..='\u{318e}'];
 const FULLWIDTH: &[RangeInclusive<char>] = &['\u{ff01}'..='\u{ff5e}'];
 
 /// The sets by name, in the order [`names`] gives them.
-const SETS: [(&str, &[RangeInclusive<char>]); 14] = [
+const SETS: [(&str, &[RangeInclusive<char>]); 15] = [
     ("latin", LATIN),
     ("ligatures", LIGATURES),
+    ("fractions", FRACTIONS),
     ("cyrillic", CYRILLIC),
     ("greek", GREEK),
     ("vietnamese", VIETNAMESE),
@@ -174,8 +184,8 @@ pub fn named(name: &str) -> Option<&'static [RangeInclusive<char>]> {
     SETS.iter().find(|(n, _)| *n == name).map(|(_, set)| *set)
 }
 
-/// The names of the character sets: `latin`, `ligatures`, `cyrillic`,
-/// `greek`, `vietnamese`, `arabic`, `hebrew`, `hangul`, `hangul-jamo`,
+/// The names of the character sets: `latin`, `ligatures`, `fractions`,
+/// `cyrillic`, `greek`, `vietnamese`, `arabic`, `hebrew`, `hangul`, `hangul-jamo`,
 /// `kana`, `cjk-punctuation`, `fullwidth`, `bengali`, `devanagari`.
 pub fn names() -> impl Iterator<Item = &'static str> {
     SETS.iter().map(|(name, _)| *name)
@@ -204,7 +214,7 @@ mod tests {
 
     #[test]
     fn the_names_are_the_documented_ones() {
-        let documented = "`latin`, `ligatures`, `cyrillic`, `greek`, `vietnamese`, `arabic`, `hebrew`, \
+        let documented = "`latin`, `ligatures`, `fractions`, `cyrillic`, `greek`, `vietnamese`, `arabic`, `hebrew`, \
                           `hangul`, `hangul-jamo`, `kana`, `cjk-punctuation`, `fullwidth`, `bengali`, \
                           `devanagari`";
         let listed: alloc::vec::Vec<_> = names().map(|n| alloc::format!("`{n}`")).collect();
