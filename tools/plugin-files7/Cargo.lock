@@ -311,6 +311,7 @@ dependencies = [
  "paperpaw-plugin-settings",
  "paperpaw-plugin-setup",
  "paperpaw-plugin-sleep",
+ "paperpaw-plugin-sleepdash",
  "paperpaw-plugin-smart-home",
  "paperpaw-plugin-stats",
  "paperpaw-plugin-store",
@@ -673,6 +674,14 @@ dependencies = [
 [[package]]
 name = "paperpaw-plugin-sleep"
 version = "1.0.8"
+dependencies = [
+ "paperpaw-sdk",
+ "paperpaw-ui-kit",
+]
+
+[[package]]
+name = "paperpaw-plugin-sleepdash"
+version = "0.1.0"
 dependencies = [
  "paperpaw-sdk",
  "paperpaw-ui-kit",

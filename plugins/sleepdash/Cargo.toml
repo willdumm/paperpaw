@@ -10,8 +10,26 @@ homepage.workspace = true
 authors.workspace = true
 categories = ["no-std"]
 publish = false
+include = ["src", "i18n", "build.rs", "declarations.rs", "native"]
+
+[features]
+linked = []
+native-entry = []
 
 [dependencies]
+paperpaw-sdk.workspace = true
+paperpaw-ui-kit.workspace = true
+
+[build-dependencies]
+paperpaw-sdk.workspace = true
+paperpaw-ui-kit.workspace = true
 
 [lints]
 workspace = true
+
+[package.metadata.paperpaw]
+card-files = ["i18n/*.ini"]
+
+[dev-dependencies]
+paperpaw-core.workspace = true
+paperpaw-scripted-host = { path = "../../crates/paperpaw-scripted-host" }

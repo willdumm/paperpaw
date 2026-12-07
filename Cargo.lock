@@ -2785,6 +2785,12 @@ dependencies = [
 [[package]]
 name = "paperpaw-plugin-sleepdash"
 version = "0.1.0"
+dependencies = [
+ "paperpaw-core",
+ "paperpaw-scripted-host",
+ "paperpaw-sdk",
+ "paperpaw-ui-kit",
+]
 
 [[package]]
 name = "paperpaw-plugin-smart-home"
