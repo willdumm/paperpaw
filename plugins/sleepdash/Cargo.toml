@@ -1,0 +1,17 @@
+[package]
+name = "paperpaw-plugin-sleepdash"
+description = "PaperPaw Sleepdash: a weather and tides picture from your own server as the sleep screen, fetched again on a schedule while the device sleeps"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+categories = ["no-std"]
+publish = false
+
+[dependencies]
+
+[lints]
+workspace = true
