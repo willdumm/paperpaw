@@ -544,7 +544,8 @@ impl Kernel {
                 screen,
                 after_ms,
                 every_ms,
-            } => self.plan_show_again(screen, after_ms, every_ms),
+                online,
+            } => self.plan_show_again(screen, (after_ms, every_ms), online),
             Ask::PowerOff => self.power_off = self.shared.caps.power_off,
             Ask::UsbDrive => {
                 self.usb_drive = self.shared.caps.has(paperpaw_sdk::Capability::USB_DRIVE);

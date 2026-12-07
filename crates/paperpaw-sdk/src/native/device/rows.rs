@@ -187,6 +187,9 @@ pub enum DeviceCapability {
     /// The sleep screen can be shown again while the device sleeps
     /// (`command.show_again`).
     RefreshAsleep,
+    /// The sleep screen can be shown again online while the device sleeps
+    /// (`command.show_again` flag `online`, a full wake and a quiet start).
+    WakeOnline,
 }
 impl DeviceCapability {
     const fn bit(self) -> u32 {
@@ -207,6 +210,7 @@ impl DeviceCapability {
             Self::PowerOff => 13,
             Self::Pen => 14,
             Self::RefreshAsleep => 15,
+            Self::WakeOnline => 16,
         }
     }
 }

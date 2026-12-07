@@ -16,6 +16,10 @@ use esp_hal::gpio::{Event, WakeupConfig};
 /// it is seen up to this late, a reader switched off notices nothing of it.
 const RELEASE_NAP_MS: u64 = 250;
 
+/// At or below this charge (percent) the deep sleep arms no timer for an
+/// online wake (the CrossPoint fork's rule): the sleep screen stays as it is.
+const ONLINE_WAKE_PERCENT: u8 = 20;
+
 impl Firmware {
     /// On battery the processor sleeps until there is something to do or
     /// the buttons are to be read again; on USB it stays in reach of the
@@ -171,6 +175,9 @@ impl Firmware {
         // count sleeps hear `core.resume` (with the time asleep unknown).
         self.prepare_start_picture();
         paperpaw_x4::slept::mark(self.kernel.storage());
+        // The time the timer is to wake it, by the clock now (the battery is
+        // read before the buttons stop).
+        let timer = self.online_wake_in().map(|ms| now().0.saturating_add(ms));
         let _ = self.panel.sleep();
         #[cfg(feature = "x4-pro")]
         if let Some(light) = self.light.as_mut() {
@@ -209,8 +216,48 @@ impl Firmware {
             // Said before the deep sleep, which then has no way to wake.
             log::warn!("sleeping: the power button cannot wake it ({e:?})");
         }
-        power::deep();
+        let timer = timer.map(|due| due.saturating_sub(now().0));
+        if let Some(ms) = timer {
+            info!("sleeping: a timer wakes it in {} s, online", ms / 1000);
+        }
+        power::deep(timer);
     }
+
+    /// Woken by the timer of the deep sleep: the sleep screen shown again
+    /// online (`command.show_again` flag `online`). The kernel starts quietly
+    /// (`Kernel::start_asleep`: no home, no book, plugins hear no
+    /// `core.resume`), and the device goes to sleep at once as ever: the sleep
+    /// screen opens anew, hears `core.suspend`, fetches what it shows over the
+    /// network the kernel holds the sleep for, draws and asks again; the power
+    /// goes with the timer armed anew. The mark of the sleep stays on the card
+    /// (`main::kernel`), so the start the reader makes ends the sleep as ever.
+    /// A press meanwhile is such a start: the firmware starts again.
+    #[inline(never)]
+    pub(super) fn show_again_online(&mut self) -> ! {
+        info!("startup: woken by the timer: the sleep screen, online");
+        let effects = self.kernel.start_asleep(now());
+        self.apply(effects);
+        self.sleep(false);
+        info!("startup: a press while woken by the timer: an ordinary start");
+        crate::safe_mode::clean_exit();
+        esp_hal::system::software_reset()
+    }
+
+    /// How long until the timer is to end the deep sleep: the sleep screen
+    /// asked to be shown again online (`Kernel::wake_online_at`), on the
+    /// cable or with the battery above [`ONLINE_WAKE_PERCENT`] (one that
+    /// cannot be read, never). `None`: only the power button wakes it.
+    pub(super) fn online_wake_in(&self) -> Option<u64> {
+        let at = self.kernel.wake_online_at()?;
+        let charging = self.usb_power.charging();
+        let percent = input::percent_now();
+        if !charging && !percent.is_some_and(|p| p > ONLINE_WAKE_PERCENT) {
+            info!("sleeping: no online wake, the battery at {percent:?}");
+            return None;
+        }
+        Some(at.millis().saturating_sub(now().0))
+    }
+
 
     /// Sleeps lightly until the power button wakes the reader (`true`:
     /// awake again, where it was), or until it is time to switch it off

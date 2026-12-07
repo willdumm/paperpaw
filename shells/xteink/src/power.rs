@@ -311,14 +311,24 @@ pub fn watchdogs_awake() {
 }
 
 /// Turns the power off; only the power button wakes the X4 (it starts
-/// again).
-pub fn deep() -> ! {
+/// again), or, with `timer_ms`, a timer after that long (the sleep screen
+/// shown again online, `command.show_again` flag `online`; the X4 Classic,
+/// whose battery latch is held through the sleep). A wake by the timer is
+/// [`woken_by_timer`] at the next start.
+pub fn deep(timer_ms: Option<u64>) -> ! {
     let low_power = critical_section::with(|cs| LOW_POWER.borrow_ref_mut(cs).take());
     let Some(mut low_power) = low_power else {
         panic!("no low power control");
     };
-    // No alarm of a light sleep may end it, nor a watchdog.
-    low_power.clear_wakeup_deadline();
+    // No alarm of a light sleep may end it, nor a watchdog; the timer asked
+    // for is at least [`MIN_TIMER_MS`] off, so the sleep's entry cannot
+    // miss it (esp-hal panics on a deadline missed, with no wake after).
+    match timer_ms {
+        Some(ms) => low_power.set_wakeup_deadline(
+            Instant::now() + Duration::from_millis(ms.max(MIN_TIMER_MS)),
+        ),
+        None => low_power.clear_wakeup_deadline(),
+    }
     critical_section::with(|cs| {
         if let Some((rtc, wdt)) = WATCHDOGS.borrow_ref_mut(cs).as_mut() {
             rtc.rwdt.disable();
@@ -326,6 +336,18 @@ pub fn deep() -> ! {
         }
     });
     low_power.sleep_deep(RtcSleepConfig::deep())
+}
+
+/// The least wait of a timer that ends a deep sleep (ms).
+const MIN_TIMER_MS: u64 = 2_000;
+
+/// Whether this start is the wake of a deep sleep by its timer (`deep` with
+/// a time): the sleep screen to be shown again online, with a quiet start.
+pub fn woken_by_timer() -> bool {
+    matches!(
+        last_run().2,
+        Some(esp_hal::rtc_cntl::SocResetReason::CoreDeepSleep)
+    ) && esp_hal::rtc_cntl::wakeup_cause().contains(esp_hal::rtc_cntl::WakeupSource::Timer)
 }
 
 type TimerWatchdog = esp_hal::timer::timg::Wdt<esp_hal::peripherals::TIMG1<'static>>;

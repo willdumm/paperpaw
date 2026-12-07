@@ -124,6 +124,10 @@ pub enum Why {
     Held,
     /// The sleep kept ending early, or the button kept glitching.
     Restless,
+    /// The sleep screen asked to be shown again online (`command.show_again`
+    /// flag `online`): the deep sleep that follows ends by a timer at its
+    /// time, so it is no switch-off the reader sees.
+    Online,
 }
 
 /// What a sleeping reader does next.
@@ -304,6 +308,13 @@ pub trait Board {
     fn nap(&mut self, until_ms: u64) -> Napped;
     /// Says why the sleep went the way it did (for the owner's log).
     fn say(&mut self, what: &str);
+    /// When the device is to wake fully for the sleep screen to be shown
+    /// again online (`command.show_again` flag `online`), by the clock of
+    /// [`Board::now_ms`]: the light sleep ends then ([`Why::Online`]) and the
+    /// caller sleeps deeply with a timer. `None` where nothing is asked for.
+    fn wake_online_at(&mut self) -> Option<u64> {
+        None
+    }
     /// When the sleep screen is to be shown again (`command.show_again`), by
     /// the clock of [`Board::now_ms`]; `None` where nothing is asked for.
     fn show_again_at(&mut self) -> Option<u64> {
@@ -366,7 +377,7 @@ pub enum Ended {
 pub const fn off_screen(why: Why) -> Option<&'static str> {
     match why {
         Why::Time => Some("timer"),
-        Why::Chosen | Why::Battery | Why::Radio | Why::Held | Why::Restless => None,
+        Why::Chosen | Why::Battery | Why::Radio | Why::Held | Why::Restless | Why::Online => None,
     }
 }
 
@@ -472,6 +483,7 @@ pub fn run(off: Off, board: &mut impl Board) -> Ended {
     let ended = loop {
         board.feed();
         let wake = show_due(board, allowed, shown_at).map_or(until, |due| until.min(due));
+        let wake = board.wake_online_at().map_or(wake, |due| wake.min(due));
         match board.nap(wake) {
             Napped::Pressed => {
                 board.say("the power button woke it");
@@ -490,6 +502,13 @@ pub fn run(off: Off, board: &mut impl Board) -> Ended {
                     break Ended::SwitchOff(why);
                 }
                 board.feed();
+                if board
+                    .wake_online_at()
+                    .is_some_and(|due| due <= board.now_ms())
+                {
+                    board.say("time to wake online: a deep sleep with a timer");
+                    break Ended::SwitchOff(Why::Online);
+                }
                 let look = board.look();
                 match asleep.next(look) {
                     Next::Nap { until_ms } => {
@@ -857,6 +876,7 @@ mod tests {
         asleep: bool,
         /// When the sleep screen is wanted again; cleared once it is shown.
         show_at: Option<u64>,
+        online_at: Option<u64>,
         /// The power button is pressed while the sleep screen is shown again.
         pressed_while_shown: bool,
     }
@@ -877,6 +897,7 @@ mod tests {
                 radios_stay_on: false,
                 asleep: false,
                 show_at: None,
+                online_at: None,
                 pressed_while_shown: false,
             }
         }
@@ -969,6 +990,9 @@ mod tests {
         fn say(&mut self, what: &str) {
             self.calls.push(format!("say {what}"));
         }
+        fn wake_online_at(&mut self) -> Option<u64> {
+            self.online_at
+        }
         fn show_again_at(&mut self) -> Option<u64> {
             self.show_at
         }
@@ -978,6 +1002,23 @@ mod tests {
             self.show_at = None;
             self.pressed_while_shown
         }
+    }
+
+    #[test]
+    fn an_online_wake_ends_the_light_sleep_at_its_time_before_the_switch_off() {
+        // Asked for at 25 minutes, the switch-off after 30: two looks, then
+        // the nap that ends at its time hands over to the deep sleep.
+        let mut board = Fake::new(vec![
+            (Napped::Ended, 10 * MIN),
+            (Napped::Ended, 10 * MIN),
+            (Napped::Ended, 5 * MIN),
+        ]);
+        board.online_at = Some(25 * MIN);
+        assert_eq!(run(Off::of(M30), &mut board), Ended::SwitchOff(Why::Online));
+        assert_eq!(board.now, 25 * MIN);
+        assert_eq!(off_screen(Why::Online), None, "no off screen over it");
+        assert!(!board.asleep, "the watchdogs as awake");
+        assert_eq!(board.at("resume"), None, "no readings for the deep sleep");
     }
 
     #[test]

@@ -8,6 +8,8 @@ use paperpaw_sdk::{IdError, Params, ScreenKey};
 
 /// The least `command.show_again.after_ms` (ms).
 const SHOW_AGAIN_MIN_MS: u32 = 60_000;
+/// `command.show_again.flags` bit 0: shown again online, by a full wake.
+const SHOW_AGAIN_ONLINE: u32 = 1;
 
 pub(super) struct UiContext<'a> {
     env: &'a Place<'a>,
@@ -312,9 +314,11 @@ impl<'a> CommandStage<'a> {
     /// refresh asleep (`ERR_UNSUPPORTED`) and the device asleep (`ERR_STATE`),
     /// for the submitter's own screen (instance 0 or its own, else
     /// `ERR_STATE`); a cancel (`after_ms` 0) is accepted whenever the plugin
-    /// has a screen. `ERR_INVALID` for a flag (none are defined), a time
-    /// under [`SHOW_AGAIN_MIN_MS`] (`after_ms`, and `every_ms` unless 0) and a
-    /// cancel that names a repeat.
+    /// has a screen. `ERR_INVALID` for an unknown flag, a time under
+    /// [`SHOW_AGAIN_MIN_MS`] (`after_ms`, and `every_ms` unless 0), a cancel
+    /// that names a repeat and an online request that names one (the screen
+    /// asks again at each suspend). Online (flag bit 0) needs a device that
+    /// wakes online (`ERR_UNSUPPORTED`).
     fn validate_show_again(
         &self,
         instance: u32,
@@ -322,12 +326,23 @@ impl<'a> CommandStage<'a> {
         flags: u32,
     ) -> Result<usize, i32> {
         let short = |ms: u32| ms != 0 && ms < SHOW_AGAIN_MIN_MS;
-        if flags != 0 || short(after_ms) || short(every_ms) || (after_ms == 0 && every_ms != 0) {
+        let online = flags & SHOW_AGAIN_ONLINE != 0;
+        if flags & !SHOW_AGAIN_ONLINE != 0
+            || short(after_ms)
+            || short(every_ms)
+            || (after_ms == 0 && every_ms != 0)
+            || (online && every_ms != 0)
+        {
             return Err(ERR_INVALID);
         }
         let ui = self.ui.as_ref().ok_or(ERR_UNSUPPORTED)?;
         if after_ms != 0 {
-            if !ui.env.refresh_asleep() {
+            let can = if online {
+                ui.env.wake_online()
+            } else {
+                ui.env.refresh_asleep()
+            };
+            if !can {
                 return Err(ERR_UNSUPPORTED);
             }
             if !ui.env.asleep() {
@@ -576,11 +591,15 @@ impl<'a> CommandStage<'a> {
                 flags,
             } => Ok(Ask::PassOn(self.validate_pass_on(instance, flags)?, reason)),
             WireCommand::ShowAgain {
-                after_ms, every_ms, ..
+                after_ms,
+                every_ms,
+                flags,
+                ..
             } => Ok(Ask::ShowAgain {
                 screen: self.own_redrawable()?,
                 after_ms,
                 every_ms,
+                online: flags & SHOW_AGAIN_ONLINE != 0,
             }),
             command if super::nav::is_nav(&command) => self.owned_nav(command),
             WireCommand::Notify { text, flags } => {
@@ -1268,7 +1287,7 @@ mod tests {
         assert_eq!(status, OK);
         assert!(matches!(
             asked.as_slice(),
-            [Ask::ShowAgain { screen, after_ms: 900_000, every_ms: 900_000 }] if *screen == key
+            [Ask::ShowAgain { screen, after_ms: 900_000, every_ms: 900_000, online: false }] if *screen == key
         ));
         // Its own instance by number, nobody else's.
         assert_eq!(submit(&kernel, &owner, again(7, 60_000, 0, 0)).0, OK);
@@ -1278,15 +1297,69 @@ mod tests {
             submit(&kernel, &foreign, again(0, 60_000, 0, 0)).0,
             ERR_STATE
         );
-        // Under the least, a flag, a repeat of a cancel.
+        // Under the least, an unknown flag, a repeat of an online request or
+        // of a cancel.
         for bad in [
             again(0, 59_999, 0, 0),
             again(0, 60_000, 59_999, 0),
-            again(0, 60_000, 0, 1),
+            again(0, 60_000, 0, 2),
+            again(0, 60_000, 60_000, 1),
             again(0, 0, 60_000, 0),
         ] {
             assert_eq!(submit(&kernel, &owner, bad).0, ERR_INVALID);
         }
+        // Online needs a device that wakes online, refreshing asleep is not it.
+        assert_eq!(
+            submit(&kernel, &owner, again(0, 900_000, 0, 1)).0,
+            ERR_UNSUPPORTED
+        );
+        kernel.shared.caps = kernel
+            .shared
+            .caps
+            .with(paperpaw_sdk::Capability::WAKE_ONLINE);
+        let (status, asked) = submit(&kernel, &owner, again(0, 900_000, 0, 1));
+        assert_eq!(status, OK);
+        assert!(matches!(
+            asked.as_slice(),
+            [Ask::ShowAgain { screen, after_ms: 900_000, every_ms: 0, online: true }] if *screen == key
+        ));
+    }
+
+    #[test]
+    fn show_again_online_alone_needs_its_capability_not_the_other() {
+        let mut kernel = crate::Kernel::builder(crate::tests::DEVICE)
+            .capability(paperpaw_sdk::Capability::WAKE_ONLINE)
+            .build()
+            .unwrap();
+        let key = ScreenKey::new(7);
+        kernel.shared.stack.push(paperpaw_sdk::StackEntry::new(
+            Id::new_static("probe.screen"),
+            None,
+            false,
+            key,
+        ));
+        kernel.shared.asleep = true;
+        let owner = Id::new_static("probe");
+        let submit = |flags| {
+            let env = kernel.shared.place(Instant(0));
+            let mut stage = CommandStage::new(&owner, env.settings(), None, 8, 4096).with_ui(
+                &env,
+                Some(key),
+                0,
+                u32::MAX - kernel.next_serial,
+            );
+            let mut bytes = [0; 128];
+            let command = WireCommand::ShowAgain {
+                instance: 0,
+                after_ms: 900_000,
+                every_ms: 0,
+                flags,
+            };
+            let len = commands_encode(&[command], &mut bytes).unwrap();
+            stage.stage(&commands_decode(&bytes[..len]).unwrap())
+        };
+        assert_eq!(submit(1), OK);
+        assert_eq!(submit(0), ERR_UNSUPPORTED, "no refresh asleep");
     }
 
     #[test]

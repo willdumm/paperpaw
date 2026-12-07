@@ -253,6 +253,11 @@ impl Firmware {
         for warning in self.kernel.take_warnings() {
             warn!("{warning}");
         }
+        // Woken by the timer of the deep sleep: the sleep screen online, then
+        // asleep again; no frame of the start, no main loop.
+        if crate::power::woken_by_timer() {
+            self.show_again_online();
+        }
         let began = crate::micros();
         let effects = self.kernel.start(now());
         let started = crate::micros();

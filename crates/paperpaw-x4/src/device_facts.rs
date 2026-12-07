@@ -36,6 +36,10 @@ pub struct Features {
     /// The sleep screen can be shown again while asleep: the light sleep wakes
     /// now and then (the X4 and X3, `command.show_again`).
     pub refresh_asleep: bool,
+    /// The sleep screen can be shown again online while asleep: a timer ends
+    /// the deep sleep and the firmware starts quietly (the X4 Classic,
+    /// `command.show_again` flag `online`).
+    pub wake_online: bool,
 }
 
 /// `dev_device.caps` of an X4: the parts [`crate::device_host::X4Device`]
@@ -57,6 +61,7 @@ pub fn caps_for(features: &Features) -> u64 {
         | bit(features.frontlight, caps::FRONTLIGHT)
         | bit(features.firmware, caps::FIRMWARE)
         | bit(features.refresh_asleep, caps::REFRESH_ASLEEP)
+        | bit(features.wake_online, caps::WAKE_ONLINE)
 }
 
 /// `dev_device.controls`: bit 0 radio, 1 CPU clock, 2 buttons, 3 frontlight,

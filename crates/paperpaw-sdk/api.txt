@@ -946,6 +946,7 @@ pub fn paperpaw_sdk::native::commands::CommandSender<'_, '_>::show_again(&mut se
 pub fn paperpaw_sdk::native::commands::CommandSender<'_, '_>::show_hints(&mut self) -> core::result::Result<(), paperpaw_sdk::native::Error>
 pub fn paperpaw_sdk::native::commands::CommandSender<'_, '_>::speak(&mut self, paperpaw_sdk::native::ui::SpeechRequest<'_>) -> core::result::Result<(), paperpaw_sdk::native::Error>
 pub fn paperpaw_sdk::native::commands::CommandSender<'_, '_>::stop_speaking(&mut self) -> core::result::Result<(), paperpaw_sdk::native::Error>
+pub fn paperpaw_sdk::native::commands::CommandSender<'_, '_>::wake_online(&mut self, u32) -> core::result::Result<(), paperpaw_sdk::native::Error>
 pub fn paperpaw_sdk::native::commands::CommandSender<'_, '_>::widget_changed(&mut self, paperpaw_sdk::native::ui::Instance) -> core::result::Result<(), paperpaw_sdk::native::Error>
 impl paperpaw_sdk::native::commands::CommandSender<'_, '_>
 pub fn paperpaw_sdk::native::commands::CommandSender<'_, '_>::bt_connect(&mut self, u32) -> core::result::Result<(), paperpaw_sdk::native::Error>
@@ -1456,6 +1457,7 @@ pub paperpaw_sdk::native::device::DeviceCapability::Rotation
 pub paperpaw_sdk::native::device::DeviceCapability::Sleep
 pub paperpaw_sdk::native::device::DeviceCapability::Speech
 pub paperpaw_sdk::native::device::DeviceCapability::Touch
+pub paperpaw_sdk::native::device::DeviceCapability::WakeOnline
 pub paperpaw_sdk::native::device::DeviceCapability::Wifi
 #[non_exhaustive] pub enum paperpaw_sdk::native::device::DeviceClass
 pub paperpaw_sdk::native::device::DeviceClass::Large

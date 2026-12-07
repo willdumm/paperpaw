@@ -357,7 +357,7 @@ after the callback, chains bounded at 8 hops, `screens-input.md` section 3).
 - [D] `command.show_again` (#152, #319): the plugin's screen asks to be shown again while the
   device sleeps, at `after_ms` from now (at least 60,000) and then every `every_ms` (0: once, else
   at least 60,000); `after_ms` 0 cancels (`every_ms` must then be 0). `instance` 0 is the submitter's
-  own top instance, or that instance by its number, else `ERR_STATE`; `flags` has no bits yet
+  own top instance, or that instance by its number, else `ERR_STATE`; `flags` bit 0 `online` (below), other bits
   (`ERR_INVALID`). One request is kept for the device, and a new one replaces it. A request
   is `ERR_UNSUPPORTED` where `dev_device.caps` bit 15 `refresh_asleep` is 0, and `ERR_STATE`
   while the device is awake: the sleep screen asks from its `event.suspend` (the host has set the
@@ -376,6 +376,18 @@ after the callback, chains bounded at 8 hops, `screens-input.md` section 3).
   have bit 15 (the X4 Pro and Classic: their sleep would need a full start for every refresh)
   keeps the screen as it was. Each wake costs some battery (the panel's refresh and the
   processor awake for a moment): the less often, the less.
+- [D] **Online** (`flags` bit 0, a personal-fork extension): the screen asks to be shown again by a
+  full wake, with the network. Only where `dev_device.caps` bit 16 `wake_online` is set (else
+  `ERR_UNSUPPORTED`), and once: `every_ms` must be 0 (`ERR_INVALID`). One request is kept for the
+  device, of either kind. The shell asks the kernel when (`Kernel::wake_online_at`) as it switches
+  off, and arms a timer that ends its deep sleep then (the X4 Classic: the RTC timer, the battery
+  latch held). It starts quietly (`Kernel::start_asleep`): plugins hear `started`, never `resume`,
+  no home or book opens, and nothing is shown before the sleep screen. The device is then put to
+  sleep at once: the sleep screen opens anew, hears `event.suspend`, may fetch what it shows (a
+  request raises `event.network_wanted` as ever) and asks again. The shell powers off once the
+  kernel no longer holds the sleep (`SLEEP_WAIT_MS` at most). A press of the power button during
+  this start ends it in an ordinary start, which ends the sleep. No timer is armed with the battery
+  at or below 20 %. Unknown flag bits stay `ERR_INVALID`.
 
 ## 2. Plugin inputs and gestures (declarations)
 

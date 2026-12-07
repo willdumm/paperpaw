@@ -463,30 +463,7 @@ impl Kernel {
     pub fn start(&mut self, now: Instant) -> Effects {
         // The kernel's work, but for the plugins' it calls.
         let _running = self.shared.meter.enter(meter::CORE);
-        let from = self.native_now();
-        self.shared.now = now;
-        self.last_activity = now;
-        // The reading-app settings of the hosted apps, before the values no
-        // plugin declared are let go: a format's choice in the file is one.
-        self.offer_reading_apps();
-        // The shell hosted its native plugins before this call: what their
-        // admission kept in reserve is given back.
-        self.native_hosted();
-        // What the start makes of the sleeping plugins sleeps again once the
-        // start's work is over (#393).
-        self.shared.native_instances.repark_after_jobs();
-        // Made while there is room: shown when a screen cannot open for a lack.
-        self.reserve_memory_notice();
-        // The passwords the sealer of `core.secrets` keeps are read before
-        // any plugin runs, whether or not a native plugin was admitted since
-        // the services were wired (`secrets_i6.rs`).
-        self.open_sealed_secrets();
-        // The reading apps kept for books and folders: read once.
-        self.read_reading_apps();
-        // `wifi.ini` at the top of the card, for the Wi-Fi plugin to read at
-        // `STARTED` (`card_wifi.rs`).
-        self.hand_card_wifi_over();
-        self.native_took(from, |times| &mut times.start_prepare);
+        self.prepare_start(now);
         // Replace what the shell showed before startup, also under a home overlay.
         self.invalidate(self.framebuffer.bounds());
         self.output.commands.push(Ask::open_slot(slots::HOME));
@@ -520,6 +497,55 @@ impl Kernel {
             }
         }
         self.finish_start()
+    }
+
+    /// The start of a device woken from its sleep only to show the sleep
+    /// screen again online (`command.show_again` flag `online`, see
+    /// [`Self::wake_online_at`]): plugins hear [`events::STARTED`], and no
+    /// home opens, no book, no notice and no radio of the kernel's own. The
+    /// shell then puts the device to sleep at once ([`Self::suspend`]): the
+    /// sleep screen opens anew, hears `core.suspend` and draws, with the
+    /// network there for it, and the shell shows nothing before that frame.
+    /// Plugins do not hear [`events::RESUME`]: nobody woke the device, and
+    /// the start after the next sleep tells them of the wake as ever. Call
+    /// once after building, in place of [`Self::start`].
+    pub fn start_asleep(&mut self, now: Instant) -> Effects {
+        let _running = self.shared.meter.enter(meter::CORE);
+        self.prepare_start(now);
+        self.after_sleep = false;
+        self.output.emit(&events::STARTED, ());
+        self.count_free_again(now);
+        // The bonds read with the secrets, for every plugin to see.
+        self.sync_bluetooth();
+        self.finish_start()
+    }
+
+    /// What every start does before plugins hear of it.
+    fn prepare_start(&mut self, now: Instant) {
+        let from = self.native_now();
+        self.shared.now = now;
+        self.last_activity = now;
+        // The reading-app settings of the hosted apps, before the values no
+        // plugin declared are let go: a format's choice in the file is one.
+        self.offer_reading_apps();
+        // The shell hosted its native plugins before this call: what their
+        // admission kept in reserve is given back.
+        self.native_hosted();
+        // What the start makes of the sleeping plugins sleeps again once the
+        // start's work is over (#393).
+        self.shared.native_instances.repark_after_jobs();
+        // Made while there is room: shown when a screen cannot open for a lack.
+        self.reserve_memory_notice();
+        // The passwords the sealer of `core.secrets` keeps are read before
+        // any plugin runs, whether or not a native plugin was admitted since
+        // the services were wired (`secrets_i6.rs`).
+        self.open_sealed_secrets();
+        // The reading apps kept for books and folders: read once.
+        self.read_reading_apps();
+        // `wifi.ini` at the top of the card, for the Wi-Fi plugin to read at
+        // `STARTED` (`card_wifi.rs`).
+        self.hand_card_wifi_over();
+        self.native_took(from, |times| &mut times.start_prepare);
     }
 
     /// Handles an input event.

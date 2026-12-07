@@ -134,6 +134,12 @@ impl Capability {
     /// sleeps on (the X4 and X3; the X4 Pro and Classic boot fully to
     /// refresh, so they do not say so).
     pub const REFRESH_ASLEEP: Self = Self(1 << 17);
+    /// The sleep screen can ask to be shown again *online* while the device
+    /// sleeps (`command.show_again` flag `online`): the shell wakes fully at
+    /// that time (the X4 Classic: a timer ends its deep sleep), starts quietly
+    /// without a frame of its own, and the screen opens anew and hears
+    /// `core.suspend` again, with the network there for it.
+    pub const WAKE_ONLINE: Self = Self(1 << 18);
 }
 
 impl Capabilities {

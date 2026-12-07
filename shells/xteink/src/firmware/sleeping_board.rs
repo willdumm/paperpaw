@@ -100,6 +100,10 @@ impl paperpaw_x4::sleeping::Board for Light<'_> {
         info!("sleeping: {what}");
     }
 
+    fn wake_online_at(&mut self) -> Option<u64> {
+        self.firmware.kernel.wake_online_at().map(|at| at.millis())
+    }
+
     fn show_again_at(&mut self) -> Option<u64> {
         self.firmware.kernel.show_again_at().map(|at| at.millis())
     }
@@ -148,6 +152,10 @@ impl Firmware {
         let Ended::SwitchOff(why) = ended else {
             return;
         };
+        // The sleep screen stays where a timer is to show it again online.
+        if self.kernel.wake_online_at().is_some() {
+            return;
+        }
         let Some(reason) = paperpaw_x4::sleeping::off_screen(why) else {
             return;
         };

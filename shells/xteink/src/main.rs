@@ -763,7 +763,10 @@ fn prepare() -> Ready {
             startup.update(progress)
         })
         .unwrap_or_default();
-        startup.starting_if_needed(storage.as_ref());
+        // A wake by the timer shows nothing before the sleep screen.
+        if !power::woken_by_timer() {
+            startup.starting_if_needed(storage.as_ref());
+        }
         staged
     };
     #[cfg(feature = "ppn5")]
@@ -844,6 +847,11 @@ fn prepare() -> Ready {
 /// the `core.device` caps bit 15): where the light sleep wakes now and then
 /// and the wake is written (the X4 and X3; not yet on the ESP32-S3 devices).
 const REFRESH_ASLEEP: bool = cfg!(all(feature = "asleep-light", not(feature = "esp32s3")));
+/// The sleep screen can be shown again online while asleep (`command.show_again`
+/// flag `online`, the `core.device` caps bit 16): a timer ends the deep sleep and
+/// the firmware starts quietly (`power::woken_by_timer`). The X4 Classic, whose
+/// battery latch is held through the deep sleep.
+const WAKE_ONLINE: bool = cfg!(feature = "x4-classic");
 
 /// The name of this device in the note on the card.
 const DEVICE_NAME: &str = if cfg!(feature = "x3") {
@@ -1025,8 +1033,11 @@ fn kernel(
     // which plugins hear as `core.resume` after `core.started`. The mark
     // the sleep left is taken here, so that only this start finds it.
     let start = started();
-    let after_sleep =
-        paperpaw_x4::slept::take(storage.as_ref()) || start == paperpaw_sdk::power::Start::Wake;
+    // A wake by the timer (the sleep screen shown again online) leaves the
+    // mark for the start that ends the sleep for the reader.
+    let after_sleep = !power::woken_by_timer()
+        && (paperpaw_x4::slept::take(storage.as_ref())
+            || start == paperpaw_sdk::power::Start::Wake);
     #[cfg(feature = "remote")]
     let storage: Box<dyn Storage> = Box::new(traced::Traced(storage));
     let builder = Kernel::builder(DEVICE)
@@ -1076,6 +1087,11 @@ fn kernel(
     // Every Xteink device has the USB serial unit the developer link
     // (*Customise > Developer*, #12) talks over.
     let builder = builder.capability(paperpaw_sdk::Capability::USB_LINK);
+    let builder = if WAKE_ONLINE {
+        builder.capability(paperpaw_sdk::Capability::WAKE_ONLINE)
+    } else {
+        builder
+    };
     // The S3 devices show the card to a computer (`usb_drive`, #32); the
     // ESP32-C3 devices have no OTG core and do not say they can.
     #[cfg(feature = "usb-drive")]

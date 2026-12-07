@@ -35,11 +35,16 @@ fn screen(kernel: &Kernel) -> paperpaw_sdk::ScreenKey {
 }
 
 fn ask(kernel: &mut Kernel, after_ms: u32, every_ms: u32) {
+    ask_as(kernel, after_ms, every_ms, false);
+}
+
+fn ask_as(kernel: &mut Kernel, after_ms: u32, every_ms: u32, online: bool) {
     let screen = screen(kernel);
     kernel.apply(Ask::ShowAgain {
         screen,
         after_ms,
         every_ms,
+        online,
     });
 }
 
@@ -94,4 +99,51 @@ fn a_screen_that_is_gone_is_not_drawn_and_the_plan_ends() {
     kernel.apply(Ask::Close(screen(&kernel)));
     assert!(kernel.show_again_now(Instant(60_000)).is_none());
     assert_eq!(kernel.show_again_at(), None);
+}
+
+#[test]
+fn an_online_request_is_a_wake_for_the_shell_not_a_redraw() {
+    let mut kernel = kernel();
+    kernel.suspend(Instant(1_000));
+    ask_as(&mut kernel, 900_000, 0, true);
+    assert_eq!(kernel.wake_online_at(), Some(Instant(901_000)));
+    assert_eq!(kernel.show_again_at(), None, "not drawn in place");
+    assert!(kernel.show_again_now(Instant(901_000)).is_none());
+    assert_eq!(kernel.wake_online_at(), Some(Instant(901_000)), "kept");
+    // One request for the device: a request in place replaces it.
+    ask(&mut kernel, 60_000, 0);
+    assert_eq!(kernel.wake_online_at(), None);
+    assert!(kernel.show_again_at().is_some());
+    // The wake ends it, as the other kind.
+    ask_as(&mut kernel, 900_000, 0, true);
+    kernel.resume(Instant(2_000));
+    assert_eq!(kernel.wake_online_at(), None);
+}
+
+#[test]
+fn a_quiet_start_tells_plugins_started_not_resume_and_opens_no_home() {
+    let log = crate::tests::log();
+    let kept = log.clone();
+    let manifest = Manifest::new(Id::new_static("ear"), "Ear", Version::new(1, 0, 0));
+    let mut kernel = Kernel::builder(DEVICE)
+        .after_sleep(true)
+        .items(manifest, move |r: &mut Staging| {
+            crate::tests::hear_into(&kept);
+            r.subscribe(paperpaw_sdk::builtin::events::STARTED, |_, _| {
+                crate::tests::heard("started");
+            })?;
+            r.subscribe(paperpaw_sdk::builtin::events::RESUME, |_, _| {
+                crate::tests::heard("resume");
+            })?;
+            r.subscribe(paperpaw_sdk::builtin::events::SUSPEND, |_, _| {
+                crate::tests::heard("suspend");
+            })
+        })
+        .storage(paperpaw_sdk::MemoryStorage::new())
+        .build()
+        .unwrap();
+    kernel.start_asleep(Instant(0));
+    assert!(kernel.stack.is_empty(), "no home under the sleep screen");
+    kernel.suspend(Instant(10));
+    assert_eq!(*log.borrow(), ["started", "suspend"]);
 }

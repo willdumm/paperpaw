@@ -105,10 +105,13 @@ pub enum Ask {
     /// Shows the screen `screen` again while the device sleeps, after
     /// `after_ms` (then every `every_ms`, 0: once); `after_ms` 0 cancels
     /// (`command.show_again`, see [`Kernel::show_again_now`](crate::Kernel)).
+    /// `online`: by a full wake, with the network (flag bit 0, see
+    /// [`Kernel::wake_online_at`](crate::Kernel)).
     ShowAgain {
         screen: paperpaw_sdk::ScreenKey,
         after_ms: u32,
         every_ms: u32,
+        online: bool,
     },
     /// Redraws the current screen completely; with
     /// [`RefreshMode::Full`] the whole screen, flashing.

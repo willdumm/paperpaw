@@ -107,8 +107,11 @@ pub mod caps {
     /// The sleep screen can be shown again while the device sleeps
     /// (`command.show_again`).
     pub const REFRESH_ASLEEP: u64 = 1 << 15;
+    /// The sleep screen can be shown again online while the device sleeps
+    /// (`command.show_again` flag `online`).
+    pub const WAKE_ONLINE: u64 = 1 << 16;
     /// Every defined bit.
-    pub const CAPS_MASK: u64 = (1 << 16) - 1;
+    pub const CAPS_MASK: u64 = (1 << 17) - 1;
 }
 
 /// `dev_device.controls` bits: bit 0 radio, 1 CPU clock, 2 buttons, 3

@@ -343,6 +343,37 @@ fn show_again_under_a_minute_is_invalid_and_never_becomes_a_cancel() {
 }
 
 #[test]
+fn wake_online_sends_the_online_flag_once_and_refuses_under_a_minute() {
+    let table = table();
+    let mut ctx = Context::default();
+    let host = Host {
+        table: &table,
+        ctx: ptr::from_mut(&mut ctx).cast(),
+    };
+    let mut scratch = [0; 64];
+    let mut sender = CommandSender::new(&host, &mut scratch);
+    assert_eq!(sender.wake_online(0), Err(Error::Invalid), "never a cancel");
+    assert_eq!(
+        sender.wake_online(SHOW_AGAIN_MIN_MS - 1),
+        Err(Error::Invalid)
+    );
+    sender.wake_online(4 * 3_600_000).unwrap();
+    let batches = ctx.batches.borrow();
+    assert_eq!(
+        wire::commands_decode(&batches[0])
+            .unwrap()
+            .iter()
+            .collect::<Vec<_>>(),
+        [wire::Command::ShowAgain {
+            instance: 0,
+            after_ms: 4 * 3_600_000,
+            every_ms: 0,
+            flags: 1,
+        }]
+    );
+}
+
+#[test]
 fn empty_and_overlong_screen_action_ids_are_invalid_without_effects() {
     let table = table();
     let mut ctx = Context::default();

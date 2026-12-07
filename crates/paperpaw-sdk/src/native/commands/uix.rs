@@ -6,6 +6,9 @@ use crate::native::ui::{
 
 /// The least `after_ms` of [`CommandSender::show_again`] (one minute).
 pub const SHOW_AGAIN_MIN_MS: u32 = 60_000;
+/// `command.show_again` flag bit 0: shown again online, by a full wake
+/// ([`CommandSender::wake_online`]).
+const SHOW_AGAIN_ONLINE: u32 = 1;
 
 impl CommandSender<'_, '_> {
     /// Set runtime policies for a decoded own instance, or None for own top.
@@ -45,6 +48,30 @@ impl CommandSender<'_, '_> {
             after_ms,
             every_ms,
             flags: 0,
+        })
+    }
+    /// Ask for the sleep screen to be shown again *online* while the device
+    /// sleeps (`command.show_again` flag `online`): `after_ms` from now (at
+    /// least [`SHOW_AGAIN_MIN_MS`]) the device wakes fully, starts without a
+    /// frame of its own, and the screen opens anew and hears `core.suspend`
+    /// again, with the network there for it (to fetch what it shows). Once:
+    /// the screen asks again from that `core.suspend`. A new request of either
+    /// kind replaces the one waiting. For the own top instance, while asleep.
+    ///
+    /// # Errors
+    /// `Unsupported` where the device cannot wake online
+    /// ([`DeviceCapability::WakeOnline`](crate::native::device::DeviceCapability)),
+    /// `State` when it is not asleep or the plugin has no screen on top,
+    /// `Invalid` for a time under the least; buffer limits.
+    pub fn wake_online(&mut self, after_ms: u32) -> Result<(), Error> {
+        if after_ms < SHOW_AGAIN_MIN_MS {
+            return Err(Error::Invalid);
+        }
+        self.submit(wire::Command::ShowAgain {
+            instance: 0,
+            after_ms,
+            every_ms: 0,
+            flags: SHOW_AGAIN_ONLINE,
         })
     }
     /// Cancel what [`show_again`](Self::show_again) asked for; nothing if
