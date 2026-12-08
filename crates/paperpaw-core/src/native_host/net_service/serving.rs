@@ -26,6 +26,8 @@ const TARGET_MAX: usize = 1024;
 const STARTED: u32 = 0;
 const FAILED: u32 = 1;
 const STOPPED: u32 = 2;
+/// `net_serve.flags` bit 0: serve HTTPS (5.4).
+const SERVE_TLS: u32 = 1;
 
 struct Server {
     key: u32,
@@ -38,6 +40,8 @@ struct Server {
     /// The shell reported that the listener is open (`server_started`); until
     /// then the plugin has not been told `started`.
     opened: bool,
+    /// It serves HTTPS (`net_serve.flags` bit 0, 5.4).
+    secure: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -274,7 +278,11 @@ pub(super) fn serve(
     serve: &wire::ServiceNetServe,
 ) -> Result<(), i32> {
     let profile = host.profile();
-    if serve.flags != 0 || (serve.port == 0 && !profile.cable) {
+    let secure = serve.flags & SERVE_TLS != 0;
+    if serve.flags & !SERVE_TLS != 0
+        || (serve.port == 0 && (!profile.cable || secure))
+        || (secure && !profile.tls_server)
+    {
         return Err(ERR_UNSUPPORTED);
     }
     if serve.port > 65_535 {
@@ -326,7 +334,7 @@ pub(super) fn serve(
     let mut known = String::new();
     let outcome = match refusal {
         Some(why) => Err(why),
-        None => host.transport().listen(key, serve.port, &mut known),
+        None => host.transport().listen(key, serve.port, secure, &mut known),
     };
     match outcome {
         Ok(()) => {
@@ -338,6 +346,7 @@ pub(super) fn serve(
                 screen,
                 max_body,
                 opened: false,
+                secure,
             });
         }
         Err(why) => tell(&mut inner, host, who.owner, serve.token, FAILED, why, "")?,
@@ -431,6 +440,34 @@ pub(crate) fn server_failed(host: &dyn NetHost, key: u32) -> Result<(), i32> {
 
 /// `stop_serving`: the plugin's server with the token stops (`stopped`). No
 /// such server is `OK` (nothing to do).
+/// `identity` (5.4): the SHA-256 of the certificate of the plugin's secure
+/// server with `token`, as a `net_identity` record in `out`.
+pub(super) fn identity(
+    host: &dyn NetHost,
+    owner: u64,
+    token: u32,
+    out: &mut [u8],
+) -> Result<usize, i32> {
+    let opened = {
+        let inner = host.table().lock()?;
+        inner
+            .serving
+            .servers
+            .iter()
+            .find(|s| s.owner == owner && s.token == token && s.secure)
+            .map(|s| s.opened)
+            .ok_or(ERR_NOT_FOUND)?
+    };
+    if !opened {
+        return Err(ERR_STATE);
+    }
+    let sha256 = host.transport().identity().ok_or(ERR_STATE)?;
+    codec::encode_one(
+        &Record::ServiceNetIdentity(wire::ServiceNetIdentity { sha256: &sha256 }),
+        out,
+    )
+}
+
 pub(super) fn stop_serving(host: &dyn NetHost, owner: u64, token: u32) -> Result<(), i32> {
     let mut inner = host.table().lock()?;
     if let Some(index) = inner

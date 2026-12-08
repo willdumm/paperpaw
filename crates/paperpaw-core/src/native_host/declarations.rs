@@ -351,6 +351,7 @@ pub fn validate_record(plugin_id: &str, record: &Record<'_>) -> Check {
         | Record::ServiceNetBytes(_)
         | Record::ServiceNetServe(_)
         | Record::ServiceNetResponse(_)
+        | Record::ServiceNetIdentity(_)
         | Record::ServiceSecName(_)
         | Record::ServiceSecValue(_)
         | Record::ServiceSecList(_)

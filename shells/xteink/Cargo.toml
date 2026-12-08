@@ -247,7 +247,7 @@ rand_core = "0.10"
 
 # The ESP32-S3's mbedTLS is built with espup's Xtensa GCC.
 [target.'cfg(target_arch = "xtensa")'.dependencies]
-mbedtls-rs = { version = "0.3", default-features = false, features = ["use-gcc"] }
+mbedtls-rs = { version = "0.3", default-features = false, features = ["use-gcc", "tls-server"] }
 
 [build-dependencies]
 # The list of the plugins built in, written as updates read it.

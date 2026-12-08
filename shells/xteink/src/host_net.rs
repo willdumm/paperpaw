@@ -31,8 +31,8 @@ use core::cell::{Cell, RefCell};
 
 use log::{info, warn};
 use paperpaw_core::native_host::shell_wiring::{
-    Connect, NetReports, PeerInfo, ShellNetwork, SockFailure, SockReports, SockTls, SockTransport,
-    TlsFailure, TlsOpen, UntrustedWhy,
+    Connect, NetReports, PeerInfo, Sealer, ShellNetwork, SockFailure, SockReports, SockTls,
+    SockTransport, TlsFailure, TlsOpen, UntrustedWhy,
 };
 use paperpaw_core::sdk::{CertificateHash, Distrust, KeyHash, SocketError, Trust};
 use paperpaw_core::{Effects, Kernel, SocketCall, SocketEvent, TlsSetup};
@@ -116,7 +116,13 @@ struct Inner {
     servers: Servers7,
     /// Servers to open, to stop, answers to send and requests to end at the
     /// next step.
-    listens: Vec<(u32, u16)>,
+    listens: Vec<(u32, u16, bool)>,
+    /// Seals the secure servers' key (`tls_server`), where the device seals.
+    #[cfg_attr(
+        not(target_arch = "xtensa"),
+        allow(dead_code, reason = "no secure servers on the C3")
+    )]
+    sealer: Option<Rc<dyn Sealer>>,
     unlistens: Vec<u32>,
     replies: Vec<Reply>,
     closes7: Vec<(u32, u32)>,
@@ -172,6 +178,7 @@ impl Bridge {
                 restart: false,
                 servers: Servers7::default(),
                 listens: Vec::new(),
+                sealer: None,
                 unlistens: Vec::new(),
                 replies: Vec::new(),
                 closes7: Vec::new(),

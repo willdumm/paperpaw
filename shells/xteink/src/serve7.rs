@@ -12,7 +12,9 @@
 //! [`Event`]s, the caller reports them after it let go of its tables, and
 //! hands core's decisions back as [`Verdict`]s at the next step.
 
+use alloc::boxed::Box;
 use alloc::format;
+use alloc::rc::Rc;
 use alloc::string::String;
 use alloc::vec::Vec;
 
@@ -25,6 +27,9 @@ use crate::serve::{
     ANSWER_MS, BUFFERS, CLOSE_MS, HEAD_MS, MORE_PORTS, SLOTS, STALL_MS, drop_received, lost,
     part_done,
 };
+use crate::tls;
+use crate::tls_server::Identity;
+use crate::tls_slots::Waiter;
 
 /// Bytes of a request's body gathered before they are appended to its file
 /// (the 4 KiB the request reserved from the pool).
@@ -140,12 +145,16 @@ struct Slot {
     phase: Phase,
     /// When the phase started, or last made progress.
     since: u64,
+    /// The connection's TLS, on a secure server, from its connection on.
+    secure: Option<Box<Secure>>,
 }
 
 struct Server {
     number: u32,
     port: u16,
     slots: Vec<Slot>,
+    /// It serves HTTPS (`docs/abi/network.md` 5.4).
+    secure: bool,
 }
 
 /// The servers of all plugins.
@@ -155,6 +164,264 @@ pub struct Servers7 {
     next_conn: u32,
     /// The network the servers listen on.
     generation: u32,
+    /// The key and certificate of the secure servers, once one was asked for.
+    identity: Option<Rc<Identity>>,
+}
+
+/// Plain bytes decrypted ahead of what a connection takes, at most.
+const PLAIN_MAX: usize = 4096;
+/// Plain bytes read from or written to TLS at a time: one record, which
+/// always fits the session's output (`tls::OUT_LIMIT`) once that is empty.
+const TLS_PART: usize = 1024;
+
+/// A connection's TLS on a secure server: it waits for one of the device's
+/// TLS sessions (`tls_slots`), shakes hands, then the phases read and write
+/// plain bytes through [`Io`] as they do over plain TCP.
+struct Secure {
+    /// In line for a session, until it has one.
+    waiter: Waiter,
+    session: Option<Box<tls::Session>>,
+    /// Plain bytes decrypted and not yet taken.
+    plain: Vec<u8>,
+    /// TLS failed: the connection is as good as lost.
+    failed: bool,
+    /// Close the connection once the session's last bytes went.
+    closing: bool,
+}
+
+impl Secure {
+    fn new() -> Self {
+        Self {
+            waiter: Waiter::ask(),
+            session: None,
+            plain: Vec::new(),
+            failed: false,
+            closing: false,
+        }
+    }
+
+    /// Moves the encrypted bytes between `socket` and the session, the
+    /// handshake on, and decrypts what came; takes a session first.
+    fn pump(&mut self, socket: &mut tcp::Socket<'_>, identity: Option<&Rc<Identity>>) {
+        if self.failed {
+            return;
+        }
+        if self.session.is_none() {
+            let Some(identity) = identity else {
+                self.failed = true;
+                return;
+            };
+            let Some(slot) = self.waiter.take() else {
+                return;
+            };
+            match crate::tls_server::session(identity.clone(), slot).map(Box::new) {
+                Ok(session) => self.session = Some(session),
+                Err(e) => {
+                    log::warn!("serve: no secure session ({e:?})");
+                    self.failed = true;
+                    return;
+                }
+            }
+        }
+        let Some(session) = self.session.as_deref_mut() else {
+            return;
+        };
+        while session.room() > 0 && socket.can_recv() {
+            let got = socket.recv(|data| {
+                let n = data.len().min(session.room());
+                session.feed(&data[..n]);
+                (n, n)
+            });
+            if !matches!(got, Ok(n) if n > 0) {
+                break;
+            }
+        }
+        if matches!(
+            socket.state(),
+            tcp::State::CloseWait | tcp::State::Closed | tcp::State::TimeWait
+        ) && !socket.can_recv()
+        {
+            session.ended();
+        }
+        match session.handshake() {
+            Ok(true) => {
+                let mut part = [0u8; TLS_PART];
+                while self.plain.len() < PLAIN_MAX {
+                    let room = (PLAIN_MAX - self.plain.len()).min(TLS_PART);
+                    match session.read(&mut part[..room]) {
+                        Ok(tls::Read::Data(n)) => {
+                            if self.plain.try_reserve(n).is_err() {
+                                self.failed = true;
+                                break;
+                            }
+                            self.plain.extend_from_slice(&part[..n]);
+                        }
+                        Ok(tls::Read::Wait | tls::Read::Closed) => break,
+                        Err(e) => {
+                            log::info!("serve: secure read failed ({e:?})");
+                            self.failed = true;
+                            break;
+                        }
+                    }
+                }
+            }
+            Ok(false) => {}
+            Err(e) => {
+                log::info!("serve: secure handshake failed ({e:?})");
+                self.failed = true;
+            }
+        }
+        self.flush(socket);
+    }
+
+    /// Sends what the session gave to send, as far as the socket takes it;
+    /// closes the connection once all went, if asked to.
+    fn flush(&mut self, socket: &mut tcp::Socket<'_>) {
+        let Some(session) = self.session.as_deref_mut() else {
+            return;
+        };
+        let output = session.output();
+        if !output.is_empty() && socket.can_send() {
+            match socket.send_slice(output) {
+                Ok(n) => session.sent(n),
+                Err(_) => self.failed = true,
+            }
+        }
+        if self.closing && session.output().is_empty() {
+            socket.close();
+            self.closing = false;
+        }
+    }
+
+    /// Bytes the session holds to send.
+    fn pending(&self) -> usize {
+        self.session.as_deref().map_or(0, |s| s.output().len())
+    }
+}
+
+/// What a phase reads and writes through: the socket itself, or the TLS
+/// over it.
+struct Io<'a, 's> {
+    socket: &'a mut tcp::Socket<'s>,
+    secure: Option<&'a mut Secure>,
+}
+
+impl Io<'_, '_> {
+    fn can_recv(&self) -> bool {
+        match &self.secure {
+            Some(secure) => !secure.plain.is_empty(),
+            None => self.socket.can_recv(),
+        }
+    }
+
+    /// Gives `take` the bytes that came; it says how many it took.
+    fn recv(&mut self, take: impl FnOnce(&[u8]) -> usize) -> usize {
+        match self.secure.as_deref_mut() {
+            Some(secure) => {
+                let n = take(&secure.plain).min(secure.plain.len());
+                secure.plain.drain(..n);
+                n
+            }
+            None => self
+                .socket
+                .recv(|data| {
+                    let n = take(data);
+                    (n, n)
+                })
+                .unwrap_or(0),
+        }
+    }
+
+    /// Drops what comes (after the request: the answer goes out).
+    fn drop_received(&mut self) {
+        match self.secure.as_deref_mut() {
+            Some(secure) => secure.plain.clear(),
+            None => drop_received(self.socket),
+        }
+    }
+
+    fn can_send(&self) -> bool {
+        match &self.secure {
+            Some(secure) => {
+                !secure.failed
+                    && secure
+                        .session
+                        .as_deref()
+                        .is_some_and(|s| s.output().is_empty())
+                    && self.socket.can_send()
+            }
+            None => self.socket.can_send(),
+        }
+    }
+
+    /// Sends from `data`; how many bytes went (0 for none now).
+    fn send_slice(&mut self, data: &[u8]) -> usize {
+        match self.secure.as_deref_mut() {
+            Some(secure) => {
+                let part = &data[..data.len().min(TLS_PART)];
+                let written = secure
+                    .session
+                    .as_deref_mut()
+                    .map_or(Ok(0), |s| s.write(part));
+                let n = written.unwrap_or_else(|_| {
+                    secure.failed = true;
+                    0
+                });
+                secure.flush(self.socket);
+                n
+            }
+            None => self.socket.send_slice(data).unwrap_or(0),
+        }
+    }
+
+    /// Sends what `fill` writes into the room given; `None` where it could
+    /// not (`fill` said so, or the connection failed).
+    fn send_with(&mut self, fill: impl FnOnce(&mut [u8]) -> Option<usize>) -> Option<usize> {
+        match self.secure.as_deref_mut() {
+            Some(secure) => {
+                let mut part = [0u8; TLS_PART];
+                let n = fill(&mut part)?;
+                let session = secure.session.as_deref_mut()?;
+                // The output is empty (`can_send`): a part goes whole.
+                let written = session.write(&part[..n]).ok();
+                secure.flush(self.socket);
+                if written == Some(n) {
+                    Some(n)
+                } else {
+                    secure.failed = true;
+                    None
+                }
+            }
+            None => self
+                .socket
+                .send(|room| match fill(room) {
+                    Some(n) => (n, Some(n)),
+                    None => (0, None),
+                })
+                .ok()
+                .flatten(),
+        }
+    }
+
+    /// Closes the connection once what was sent went.
+    fn close(&mut self) {
+        match self.secure.as_deref_mut() {
+            Some(secure) => {
+                secure.closing = true;
+                secure.flush(self.socket);
+            }
+            None => self.socket.close(),
+        }
+    }
+
+    fn lost(&self) -> bool {
+        lost(self.socket) || self.secure.as_ref().is_some_and(|s| s.failed)
+    }
+
+    /// Bytes still to go out.
+    fn send_queue(&self) -> usize {
+        self.socket.send_queue() + self.secure.as_ref().map_or(0, |s| s.pending())
+    }
 }
 
 /// Fallible copy of a string.
@@ -186,8 +453,23 @@ impl Servers7 {
                     | Phase::Asking { .. }
                     | Phase::Receiving { .. }
                     | Phase::Sending { .. }
-            )
+            ) || slot
+                .secure
+                .as_deref()
+                .is_some_and(|s| s.closing || s.pending() > 0)
         })
+    }
+
+    /// The secure servers' key and certificate, made by the caller (it has
+    /// the card and the sealer) before the first secure server listens.
+    pub fn identity(&self) -> Option<&Rc<Identity>> {
+        self.identity.as_ref()
+    }
+
+    /// Keeps the secure servers' key and certificate.
+    #[cfg(target_arch = "xtensa")]
+    pub fn set_identity(&mut self, identity: Rc<Identity>) {
+        self.identity = Some(identity);
     }
 
     /// Whether a server is listening.
@@ -204,7 +486,10 @@ impl Servers7 {
 
     /// Starts listening on `port` for `server`; `false` where no socket could
     /// be had (nothing is left half done).
-    pub fn listen(&mut self, server: u32, port: u16, net: &mut Net) -> bool {
+    pub fn listen(&mut self, server: u32, port: u16, secure: bool, net: &mut Net) -> bool {
+        if secure && self.identity.is_none() {
+            return false;
+        }
         if self.servers.is_empty() {
             self.generation = net.generation();
         }
@@ -221,6 +506,7 @@ impl Servers7 {
                         socket,
                         phase: Phase::Listening,
                         since: 0,
+                        secure: None,
                     });
                 }
                 Err(_) => break,
@@ -233,6 +519,7 @@ impl Servers7 {
             number: server,
             port,
             slots,
+            secure,
         });
         true
     }
@@ -339,10 +626,14 @@ impl Servers7 {
         verdicts: &mut Vec<(Key, Verdict)>,
         events: &mut Vec<Event>,
     ) {
+        let identity = self.identity.as_ref();
         for server in &mut self.servers {
             let number = server.number;
             let port = server.port;
             for slot in &mut server.slots {
+                if server.secure {
+                    slot.pump(net, identity);
+                }
                 slot.step(number, port, net, storage, now, verdicts, events);
             }
         }
@@ -369,6 +660,8 @@ impl Slot {
     fn again(&mut self, net: &mut Net, port: u16) {
         net.listen_again(self.socket, port);
         self.phase = Phase::Listening;
+        // Its TLS session goes back to the device.
+        self.secure = None;
     }
 
     /// The connection ends without an answer (no request is told).
@@ -377,6 +670,33 @@ impl Slot {
         // given its port by the caller of `step`, so only mark it closing.
         net.socket(self.socket).abort();
         self.phase = Phase::Closing;
+        self.secure = None;
+    }
+
+    /// What the phases read and write through.
+    fn io<'a, 's>(
+        socket: &'a mut tcp::Socket<'s>,
+        secure: &'a mut Option<Box<Secure>>,
+    ) -> Io<'a, 's> {
+        Io {
+            socket,
+            secure: secure.as_deref_mut(),
+        }
+    }
+
+    /// On a secure server: a new connection gets in line for a TLS session,
+    /// and the TLS of one that has it moves on.
+    fn pump(&mut self, net: &mut Net, identity: Option<&Rc<Identity>>) {
+        let socket = net.socket(self.socket);
+        if matches!(self.phase, Phase::Listening) && self.secure.is_none() {
+            if lost(socket) {
+                return;
+            }
+            self.secure = Some(Box::new(Secure::new()));
+        }
+        if let Some(secure) = self.secure.as_deref_mut() {
+            secure.pump(socket, identity);
+        }
     }
 
     /// Answers at once, without the plugin.
@@ -431,7 +751,7 @@ impl Slot {
                     Some(Verdict::Reject(status)) => {
                         self.refuse(u16::try_from(status).unwrap_or(503), now);
                     }
-                    _ if lost(net.socket(self.socket)) => {
+                    _ if Self::io(net.socket(self.socket), &mut self.secure).lost() => {
                         let _ = tell(events, Event::Gone { request });
                         self.again(net, port);
                     }
@@ -452,26 +772,28 @@ impl Slot {
 
     /// Reads the request's head; once it is whole, core is asked.
     fn read_head(&mut self, port: u16, net: &mut Net, now: Instant) {
-        let socket = net.socket(self.socket);
+        let mut io = Self::io(net.socket(self.socket), &mut self.secure);
         let Phase::Head(head) = &mut self.phase else {
             return;
         };
-        while socket.can_recv() && head.len() < http::MAX_REQUEST_HEAD {
+        while io.can_recv() && head.len() < http::MAX_REQUEST_HEAD {
             let room = http::MAX_REQUEST_HEAD - head.len();
             if head.try_reserve(room.min(1024)).is_err() {
                 break;
             }
-            let got = socket.recv(|data| {
+            let got = io.recv(|data| {
                 let n = data.len().min(room).min(head.capacity() - head.len());
                 head.extend_from_slice(&data[..n]);
-                (n, n)
+                n
             });
-            if !matches!(got, Ok(n) if n > 0) {
+            if got == 0 {
                 break;
             }
         }
+        // On a secure server this counts the wait for a TLS session and the
+        // handshake too.
         match http::parse_request(head) {
-            Ok(None) if lost(socket) || now.0 > self.since + HEAD_MS => self.again(net, port),
+            Ok(None) if io.lost() || now.0 > self.since + HEAD_MS => self.again(net, port),
             Ok(None) => {}
             Err(_) => self.refuse(400, now),
             // A chunked upload is not decoded: refused at the head, before
@@ -535,7 +857,7 @@ impl Slot {
             return;
         };
         if *told {
-            if lost(net.socket(self.socket)) {
+            if Self::io(net.socket(self.socket), &mut self.secure).lost() {
                 // The client left while core decided.
                 self.again(net, port);
             }
@@ -611,7 +933,7 @@ impl Slot {
         events: &mut Vec<Event>,
     ) {
         let ms = now.0;
-        let socket = net.socket(self.socket);
+        let mut io = Self::io(net.socket(self.socket), &mut self.secure);
         let Phase::Receiving {
             request,
             path,
@@ -658,7 +980,7 @@ impl Slot {
                 }
                 continue;
             }
-            if *left == 0 || !socket.can_recv() {
+            if *left == 0 || !io.can_recv() {
                 break;
             }
             let want = (*left).min((PART - part.len()) as u64) as usize;
@@ -666,14 +988,14 @@ impl Slot {
                 failed = true;
                 break;
             }
-            let got = socket.recv(|data| {
+            let got = io.recv(|data| {
                 let n = data.len().min(want);
                 part.extend_from_slice(&data[..n]);
-                (n, n)
+                n
             });
             match got {
-                Ok(n) if n > 0 => *left -= n as u64,
-                _ => break,
+                0 => break,
+                n => *left -= n as u64,
             }
         }
         if failed {
@@ -684,7 +1006,7 @@ impl Slot {
             let total = *received;
             let _ = tell(events, Event::Whole { request, total });
             self.phase = Phase::Answer { request };
-        } else if lost(socket) || ms > self.since + STALL_MS {
+        } else if io.lost() || ms > self.since + STALL_MS {
             let _ = tell(events, Event::Gone { request });
             self.again(net, port);
         }
@@ -700,8 +1022,8 @@ impl Slot {
         ms: u64,
         events: &mut Vec<Event>,
     ) {
-        let socket = net.socket(self.socket);
-        drop_received(socket);
+        let mut io = Self::io(net.socket(self.socket), &mut self.secure);
+        io.drop_received();
         let Phase::Sending {
             out,
             sent,
@@ -713,9 +1035,9 @@ impl Slot {
             return;
         };
         let mut ended = false;
-        while *sent < out.len() && socket.can_send() {
-            match socket.send_slice(&out[*sent..]) {
-                Ok(n) if n > 0 => {
+        while *sent < out.len() && io.can_send() {
+            match io.send_slice(&out[*sent..]) {
+                n if n > 0 => {
                     if part_done(*sent as u64, (*sent + n) as u64) {
                         self.since = ms;
                     }
@@ -732,10 +1054,10 @@ impl Slot {
             }
             match file {
                 Some(f) if *at < f.size => {
-                    ended = !send_file(socket, storage, f, at, &mut self.since, ms);
+                    ended = !send_file(&mut io, storage, f, at, &mut self.since, ms);
                 }
                 _ => {
-                    socket.close();
+                    io.close();
                     if let Some(request) = request.take() {
                         let _ = tell(events, Event::Gone { request });
                     }
@@ -745,7 +1067,7 @@ impl Slot {
                 }
             }
         }
-        if ended || lost(socket) || ms > self.since + STALL_MS {
+        if ended || io.lost() || ms > self.since + STALL_MS {
             if let Some(request) = request.take() {
                 let _ = tell(events, Event::Gone { request });
             }
@@ -756,16 +1078,16 @@ impl Slot {
     /// Closed once all was sent; the other side closes too (or it is given up
     /// on, a while after it has everything).
     fn close(&mut self, port: u16, net: &mut Net, ms: u64) {
-        let socket = net.socket(self.socket);
-        drop_received(socket);
-        if socket.send_queue() > 0 {
+        let mut io = Self::io(net.socket(self.socket), &mut self.secure);
+        io.drop_received();
+        if io.send_queue() > 0 {
             // Still going out: progress keeps it waiting.
             if ms > self.since + STALL_MS {
                 self.again(net, port);
             }
             return;
         }
-        if matches!(socket.state(), tcp::State::Closed | tcp::State::TimeWait)
+        if matches!(io.socket.state(), tcp::State::Closed | tcp::State::TimeWait)
             || ms > self.since + CLOSE_MS
         {
             self.again(net, port);
@@ -777,24 +1099,21 @@ impl Slot {
 /// of it went; `false` where the file is gone or shorter than it was (the
 /// connection ends early).
 fn send_file(
-    socket: &mut tcp::Socket<'_>,
+    io: &mut Io<'_, '_>,
     storage: &dyn Storage,
     file: &File,
     at: &mut u64,
     since: &mut u64,
     ms: u64,
 ) -> bool {
-    while *at < file.size && socket.can_send() {
+    while *at < file.size && io.can_send() {
         let want = (file.size - *at).min(usize::MAX as u64) as usize;
-        let read = socket.send(|room| {
+        let read = io.send_with(|room| {
             let room_len = room.len().min(want);
-            match storage.read_at(&file.path, *at, &mut room[..room_len]) {
-                Ok(n) => (n, Some(n)),
-                Err(_) => (0, None),
-            }
+            storage.read_at(&file.path, *at, &mut room[..room_len]).ok()
         });
         match read {
-            Ok(Some(n)) if n > 0 => {
+            Some(n) if n > 0 => {
                 if part_done(*at, *at + n as u64) {
                     *since = ms;
                 }

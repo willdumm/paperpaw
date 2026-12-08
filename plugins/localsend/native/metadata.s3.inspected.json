@@ -71,7 +71,7 @@
       "key": "core.net",
       "major": 1,
       "min_table_bytes": 0,
-      "semantic_revision": 0
+      "semantic_revision": 1
     },
     {
       "key": "core.secrets",

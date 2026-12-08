@@ -251,6 +251,14 @@ impl Wiring {
         SecretsInputs::new(storage.clone(), sealer).with_rng(random)
     }
 
+    /// A sealer of this device for the firmware's own values: the secure
+    /// servers' key (`tls_server`).
+    pub fn own_sealer(
+        &self,
+    ) -> alloc::rc::Rc<dyn paperpaw_core::native_host::shell_wiring::Sealer> {
+        alloc::rc::Rc::new(sealer(self.flash.clone(), alloc::rc::Rc::new(ChipRandom)))
+    }
+
     /// Hands the firmware what it calls outside a plugin's call.
     pub fn keep(&self, wired: &mut WiredHosts) {
         if let Some(secrets) = wired.take_secrets() {

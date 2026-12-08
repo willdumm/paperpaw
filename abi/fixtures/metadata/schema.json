@@ -1954,7 +1954,7 @@
         "key": "core.net",
         "major": 1,
         "min_table_bytes": 0,
-        "semantic_revision": 0,
+        "semantic_revision": 1,
         "since": 1
       },
       {
@@ -16066,6 +16066,22 @@
       ],
       "id": 1187,
       "name": "service.cry_bytes",
+      "since": 1
+    },
+    {
+      "fields": [
+        {
+          "default": null,
+          "max_bytes": 32,
+          "name": "sha256",
+          "optional": false,
+          "ordinal": null,
+          "since": 1,
+          "type": "bytes"
+        }
+      ],
+      "id": 1188,
+      "name": "service.net_identity",
       "since": 1
     }
   ],

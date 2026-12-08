@@ -64,6 +64,8 @@ mod card;
 mod clock;
 mod cpu_clock;
 mod crash;
+#[cfg(feature = "ppn5")]
+mod crypto;
 mod device;
 #[cfg(feature = "ppn5")]
 mod device_host;
@@ -103,8 +105,6 @@ mod roots;
 mod safe_mode;
 #[cfg(feature = "ppn5")]
 mod secrets;
-#[cfg(feature = "ppn5")]
-mod crypto;
 mod serve;
 #[cfg(feature = "ppn5")]
 mod serve7;
@@ -115,6 +115,24 @@ mod startup;
 mod textprobe;
 mod tls;
 mod tls_slots;
+// The secure servers' key and certificate (`docs/abi/network.md` 5.4): on the
+// ESP32-S3 boards only, whose firmware has mbedTLS's server side; the C3's
+// flash is tight (`tools/flash-gate.sh`).
+#[cfg(all(feature = "ppn5", target_arch = "xtensa"))]
+mod tls_server;
+#[cfg(all(feature = "ppn5", not(target_arch = "xtensa")))]
+mod tls_server {
+    /// None on this chip: no secure server starts.
+    pub enum Identity {}
+
+    /// A server session: never, as there is no identity.
+    pub fn session(
+        identity: alloc::rc::Rc<Identity>,
+        _: crate::tls_slots::Slot,
+    ) -> Result<crate::tls::Session, crate::tls::Error> {
+        match *identity {}
+    }
+}
 #[cfg(feature = "remote")]
 mod traced;
 #[cfg(feature = "usb-drive")]

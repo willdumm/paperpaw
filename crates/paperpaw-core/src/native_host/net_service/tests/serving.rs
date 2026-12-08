@@ -965,3 +965,69 @@ fn a_request_on_a_server_not_yet_reported_open_is_refused() {
         Decision::Accept { .. }
     ));
 }
+
+/// `serve` with the `tls` flag on a profile that has (or lacks) secure servers.
+fn secure_rec(token: u32, port: u32) -> wire::ServiceNetServe {
+    wire::ServiceNetServe {
+        flags: 1,
+        ..serve_rec(token, port)
+    }
+}
+
+fn identity_of(fake: &Fake, owner: u64, token: u32) -> Result<std::vec::Vec<u8>, i32> {
+    let mut out = [0u8; 128];
+    let n = serving::identity(fake, owner, token, &mut out)?;
+    let Record::ServiceNetIdentity(record) = wire::record_decode_one(&out[..n]).unwrap() else {
+        panic!("an identity")
+    };
+    Ok(record.sha256.to_vec())
+}
+
+#[test]
+fn secure_serving_is_offered_only_where_the_shell_has_it() {
+    let fake = Fake::x4();
+    assert_eq!(
+        serve_call(&fake, OWNER, &secure_rec(1, 53317)),
+        Err(ERR_UNSUPPORTED)
+    );
+    // Other flags stay refused, and the cable is never secure.
+    let tls = Fake::new(NetProfile {
+        tls_server: true,
+        ..NetProfile::X4
+    });
+    let other = wire::ServiceNetServe {
+        flags: 2,
+        ..serve_rec(1, 53317)
+    };
+    assert_eq!(serve_call(&tls, OWNER, &other), Err(ERR_UNSUPPORTED));
+    assert_eq!(
+        serve_call(&tls, OWNER, &secure_rec(1, 0)),
+        Err(ERR_UNSUPPORTED)
+    );
+    assert!(tls.listens.borrow().is_empty());
+}
+
+#[test]
+fn a_secure_server_listens_securely_and_tells_its_identity_once_started() {
+    let fake = Fake::new(NetProfile {
+        tls_server: true,
+        servers: 2,
+        ..NetProfile::X4
+    });
+    serve_call(&fake, OWNER, &secure_rec(1, 53317)).unwrap();
+    let key = key_of(&fake);
+    assert_eq!(*fake.secure.borrow(), [key]);
+    // Before `started`: not yet.
+    assert_eq!(identity_of(&fake, OWNER, 1), Err(ERR_STATE));
+    serving::server_started(&fake, key, "192.168.1.20:53317").unwrap();
+    // The shell has no certificate yet.
+    assert_eq!(identity_of(&fake, OWNER, 1), Err(ERR_STATE));
+    fake.identity.set(Some([7; 32]));
+    assert_eq!(identity_of(&fake, OWNER, 1), Ok(std::vec![7; 32]));
+    // Another token, another plugin, or a plain server: none.
+    assert_eq!(identity_of(&fake, OWNER, 2), Err(ERR_NOT_FOUND));
+    assert_eq!(identity_of(&fake, OWNER + 1, 1), Err(ERR_NOT_FOUND));
+    serve(&fake, OWNER, &serve_rec(2, 8080)).unwrap();
+    assert_eq!(fake.secure.borrow().len(), 1);
+    assert_eq!(identity_of(&fake, OWNER, 2), Err(ERR_NOT_FOUND));
+}

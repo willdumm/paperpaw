@@ -35,8 +35,9 @@ impl Inner {
         while let Some(server) = self.unlistens.pop() {
             self.servers.stop(server, Some(&mut *net), &mut events);
         }
-        while let Some((server, port)) = self.listens.pop() {
-            let opened = self.servers.listen(server, port, net);
+        while let Some((server, port, secure)) = self.listens.pop() {
+            let opened = (!secure || self.ensure_identity())
+                && self.servers.listen(server, port, secure, net);
             if !opened {
                 // The sockets could not be had after all (the heap was
                 // checked at `listen`).
@@ -70,6 +71,35 @@ impl Inner {
         for event in events {
             push_out(out, Out::Net(NetOut::Served(event)), &mut self.oom);
         }
+    }
+
+    /// The secure servers' key and certificate, made (or read back) the
+    /// first time one listens; `false` where they cannot be had now (no
+    /// card, weak random numbers, no memory): that server fails.
+    #[cfg(target_arch = "xtensa")]
+    fn ensure_identity(&mut self) -> bool {
+        if self.servers.identity().is_some() {
+            return true;
+        }
+        let Some(storage) = self.storage.clone() else {
+            return false;
+        };
+        match crate::tls_server::Identity::load_or_make(storage.as_ref(), self.sealer.as_deref()) {
+            Ok(identity) => {
+                self.servers.set_identity(alloc::rc::Rc::new(identity));
+                true
+            }
+            Err(code) => {
+                log::warn!("serve: no identity for a secure server ({code})");
+                false
+            }
+        }
+    }
+
+    /// No secure servers on this chip.
+    #[cfg(not(target_arch = "xtensa"))]
+    fn ensure_identity(&mut self) -> bool {
+        false
     }
 
     /// No network: the servers end (core hears the network is lost).
@@ -183,6 +213,7 @@ impl Bridge {
         &self,
         server: u32,
         port: u32,
+        secure: bool,
         address: &mut [u8],
     ) -> Result<usize, ServerReason> {
         let mut inner = self
@@ -202,7 +233,7 @@ impl Bridge {
         }
         let mut taken = [0u16; 8];
         let mut count = 0;
-        for (_, p) in inner.listens.iter().take(taken.len()) {
+        for (_, p, _) in inner.listens.iter().take(taken.len()) {
             taken[count] = *p;
             count += 1;
         }
@@ -220,14 +251,38 @@ impl Bridge {
             .listens
             .try_reserve(1)
             .map_err(|_| ServerReason::Refused)?;
-        inner.listens.push((server, chosen));
+        inner.listens.push((server, chosen, secure));
         Ok(bytes.len())
+    }
+
+    /// `ShellHttp::identity`: the secure servers' certificate's SHA-256, once
+    /// one has listened.
+    pub(super) fn serve_identity(&self) -> Option<[u8; 32]> {
+        let inner = self.inner.try_borrow().ok()?;
+        #[cfg(target_arch = "xtensa")]
+        let hash = inner
+            .servers
+            .identity()
+            .map(|identity| identity.fingerprint());
+        #[cfg(not(target_arch = "xtensa"))]
+        let hash = inner.servers.identity().map(|identity| match **identity {});
+        hash
+    }
+
+    /// The sealer the secure servers' key is kept with (`tls_server`).
+    pub fn seal_with(
+        &self,
+        sealer: alloc::rc::Rc<dyn paperpaw_core::native_host::shell_wiring::Sealer>,
+    ) {
+        if let Ok(mut inner) = self.inner.try_borrow_mut() {
+            inner.sealer = Some(sealer);
+        }
     }
 
     /// `ShellHttp::unlisten`: the server stops at the next step.
     pub(super) fn serve_unlisten(&self, server: u32) {
         if let Ok(mut inner) = self.inner.try_borrow_mut() {
-            inner.listens.retain(|(s, _)| *s != server);
+            inner.listens.retain(|(s, _, _)| *s != server);
             if inner.unlistens.try_reserve(1).is_ok() {
                 inner.unlistens.push(server);
             } else {

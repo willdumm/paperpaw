@@ -15436,6 +15436,49 @@ impl<'a> WireRecord<'a> for ServiceCryBytes<'a> {
         unsafe { fields_decode_as(&SERVICE_CRY_BYTES_FIELDS, body) }
     }
 }
+/// Wire tag of the `service.net_identity` record.
+pub const SERVICE_NET_IDENTITY_TAG: u32 = 1188;
+/// Maximum bytes of `service.net_identity.sha256`.
+pub const SERVICE_NET_IDENTITY_SHA256_MAX_BYTES: usize = 32;
+
+/// The `service.net_identity` record, borrowed from its batch.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ServiceNetIdentity<'a> {
+    /// Opaque bytes, at most 32.
+    pub sha256: &'a [u8],
+}
+
+wire_fields! {
+    /// The fields of `service.net_identity` as the codec walks them.
+    SERVICE_NET_IDENTITY_FIELDS: [ServiceNetIdentity<'static>; 1] {
+        sha256: bytes, 0, 32;
+    }
+}
+
+impl<'a> WireEncode for ServiceNetIdentity<'a> {
+    fn wire_tag(&self) -> u32 {
+        SERVICE_NET_IDENTITY_TAG
+    }
+
+    fn wire_body_len(&self) -> Result<usize, i32> {
+        // SAFETY: `SERVICE_NET_IDENTITY_FIELDS` is the table of this struct.
+        unsafe { fields_len_of(&SERVICE_NET_IDENTITY_FIELDS, self) }
+    }
+
+    fn wire_write(&self, out: &mut [u8], offset: &mut usize, _: seal::Seal) {
+        // SAFETY: `SERVICE_NET_IDENTITY_FIELDS` is the table of this struct.
+        unsafe { fields_write_of(&SERVICE_NET_IDENTITY_FIELDS, self, out, offset) }
+    }
+}
+
+impl<'a> WireRecord<'a> for ServiceNetIdentity<'a> {
+    const TAG: u32 = SERVICE_NET_IDENTITY_TAG;
+
+    fn decode_body(body: &'a [u8]) -> Result<Self, i32> {
+        // SAFETY: `SERVICE_NET_IDENTITY_FIELDS` is the table of this struct; it borrows from `body`.
+        unsafe { fields_decode_as(&SERVICE_NET_IDENTITY_FIELDS, body) }
+    }
+}
 
 /// A registration or declaration record, borrowed from one validated batch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -15989,6 +16032,8 @@ pub enum Record<'a> {
     ServiceCryRsaPublic(ServiceCryRsaPublic<'a>),
     /// A `ServiceCryBytes` record.
     ServiceCryBytes(ServiceCryBytes<'a>),
+    /// A `ServiceNetIdentity` record.
+    ServiceNetIdentity(ServiceNetIdentity<'a>),
 }
 
 impl<'a> Reader<'a> {
@@ -16304,6 +16349,7 @@ fn record_decode<'a>(tag: u32, body: &mut Reader<'a>) -> Result<Record<'a>, i32>
         SERVICE_CRY_RSA_PRIVATE_TAG => Record::ServiceCryRsaPrivate(body.decode()?),
         SERVICE_CRY_RSA_PUBLIC_TAG => Record::ServiceCryRsaPublic(body.decode()?),
         SERVICE_CRY_BYTES_TAG => Record::ServiceCryBytes(body.decode()?),
+        SERVICE_NET_IDENTITY_TAG => Record::ServiceNetIdentity(body.decode()?),
         _ => return Err(-1),
     })
 }
@@ -16655,6 +16701,7 @@ impl Record<'_> {
             Record::ServiceCryRsaPrivate(record) => record,
             Record::ServiceCryRsaPublic(record) => record,
             Record::ServiceCryBytes(record) => record,
+            Record::ServiceNetIdentity(record) => record,
         }
     }
 }
@@ -16935,7 +16982,7 @@ where
 }
 
 /// The tags of the declared records, ascending (registrations are named by their constants).
-const RECORD_TAGS: [u16; 273] = [
+const RECORD_TAGS: [u16; 274] = [
     5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
     30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 48, 49, 50, 51, 52, 64, 65,
     66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 84, 85, 86, 87, 88, 89, 90,
@@ -16951,7 +16998,7 @@ const RECORD_TAGS: [u16; 273] = [
     1139, 1140, 1141, 1142, 1143, 1144, 1145, 1146, 1147, 1148, 1149, 1150, 1151, 1152, 1153, 1154,
     1155, 1156, 1157, 1158, 1159, 1160, 1161, 1162, 1163, 1164, 1165, 1166, 1167, 1168, 1169, 1170,
     1171, 1172, 1173, 1174, 1175, 1176, 1177, 1178, 1179, 1180, 1181, 1182, 1183, 1184, 1185, 1186,
-    1187,
+    1187, 1188,
 ];
 
 /// Whether `tag` names a record of this codec ([`Record`]), without decoding anything: a
@@ -17498,7 +17545,8 @@ fn host_decode<'a>(tag: u32, body: &mut Reader<'a>) -> Result<Record<'a>, i32> {
         | EVENT_SCREEN_HIDDEN_TAG
         | EVENT_DOCUMENT_CHANGED_TAG
         | EVENT_DISPLAY_CHANGED_TAG
-        | SERVICE_CRY_BYTES_TAG => return Err(-2),
+        | SERVICE_CRY_BYTES_TAG
+        | SERVICE_NET_IDENTITY_TAG => return Err(-2),
         _ => return Err(-1),
     })
 }

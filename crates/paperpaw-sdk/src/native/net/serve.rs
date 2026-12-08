@@ -13,6 +13,8 @@ pub const MAX_RESPONSE_BODY: usize = super::MAX_INLINE_BODY;
 pub const MAX_RESPONSE_HEADERS: usize = 8;
 /// The longest request body a server may be asked to take: 64 MiB.
 pub const MAX_SERVED_BODY: u64 = 64 << 20;
+/// `net_serve.flags` bit 0: HTTPS.
+const SERVE_TLS: u32 = 1;
 /// The longest content type of a response.
 const CONTENT_TYPE_MAX: usize = wire::SERVICE_NET_RESPONSE_CONTENT_TYPE_MAX_BYTES;
 
@@ -25,6 +27,7 @@ pub struct Server {
     token: u32,
     port: u16,
     max_body: u64,
+    secure: bool,
 }
 
 impl Server {
@@ -42,6 +45,7 @@ impl Server {
             token,
             port,
             max_body: 0,
+            secure: false,
         })
     }
 
@@ -52,6 +56,7 @@ impl Server {
             token,
             port: 0,
             max_body: 0,
+            secure: false,
         }
     }
 
@@ -66,6 +71,23 @@ impl Server {
         }
         self.max_body = bytes;
         Ok(self)
+    }
+
+    /// Serves HTTPS instead of HTTP, with the device's own self-signed
+    /// certificate (`docs/abi/network.md` 5.4): what is sent is hidden from
+    /// others on the network; the certificate proves nothing. Only some devices
+    /// have it (the X4 Classic): elsewhere [`Net::serve`] is `Unsupported`, and
+    /// a plugin may serve plain HTTP instead. Not over the cable.
+    #[must_use]
+    pub const fn secure(mut self) -> Self {
+        self.secure = true;
+        self
+    }
+
+    /// Whether it serves HTTPS ([`Server::secure`]).
+    #[must_use]
+    pub const fn is_secure(&self) -> bool {
+        self.secure
     }
 
     /// The plugin's number for the server, echoed in its events.
@@ -209,10 +231,34 @@ impl Net {
         let row = Row::Serve(wire::ServiceNetServe {
             token: server.token,
             port: u32::from(server.port),
-            flags: 0,
+            flags: if server.secure { SERVE_TLS } else { 0 },
             max_body: server.max_body,
         });
         none(self.call(host, schema::OP_SERVE, core::iter::once(row), input, out)?)
+    }
+
+    /// The SHA-256 of the certificate of the plugin's secure server with
+    /// `token` (`docs/abi/network.md` 5.4): what LocalSend calls a device's
+    /// fingerprint over HTTPS. Ask once the server has started. `input` needs
+    /// 64 bytes and `out` 1,536.
+    ///
+    /// # Errors
+    /// `NotFound` for a token with no secure server, `State` before its
+    /// `started`, `Unsupported` on a host without the op (`core.net` before
+    /// revision 1); otherwise the host's.
+    pub fn identity(
+        &self,
+        host: &Host<'_>,
+        token: u32,
+        input: &mut [u8],
+        out: &mut [u8],
+    ) -> Result<[u8; 32], Error> {
+        let row = Row::Token(wire::ServiceNetToken { token });
+        let n = self.call(host, schema::OP_IDENTITY, core::iter::once(row), input, out)?;
+        let identity = super::one(&out[..n])?
+            .decode::<wire::ServiceNetIdentity<'_>>()
+            .map_err(|_| Error::Invalid)?;
+        identity.sha256.try_into().map_err(|_| Error::Invalid)
     }
 
     /// Stops the plugin's server with `token`. A token with no server (never

@@ -493,7 +493,13 @@ impl NetTransport for NetDevice {
         self.drop_staged(id);
     }
 
-    fn listen(&self, server: u32, port: u32, address: &mut String) -> Result<(), Refused> {
+    fn listen(
+        &self,
+        server: u32,
+        port: u32,
+        secure: bool,
+        address: &mut String,
+    ) -> Result<(), Refused> {
         if port == 0 {
             // The cable is the kernel's: the shell only passes its lines. Its
             // address is empty and `started` comes from the kernel's pump.
@@ -503,7 +509,12 @@ impl NetTransport for NetDevice {
             };
         }
         let mut buf = [0u8; ADDRESS_MAX];
-        let length = self.http.listen(server, port, &mut buf).map_err(why)?;
+        let length = if secure {
+            self.http.listen_secure(server, port, &mut buf)
+        } else {
+            self.http.listen(server, port, &mut buf)
+        }
+        .map_err(why)?;
         // The shell is listening now: a refusal from here on stops it.
         let kept = (|| {
             let text = buf
@@ -521,6 +532,10 @@ impl NetTransport for NetDevice {
             self.http.unlisten(server);
         }
         kept
+    }
+
+    fn identity(&self) -> Option<[u8; 32]> {
+        self.http.identity()
     }
 
     fn unlisten(&self, server: u32) {

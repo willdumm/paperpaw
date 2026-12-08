@@ -3480,6 +3480,7 @@ impl paperpaw_sdk::native::net::Net
 pub fn paperpaw_sdk::native::net::Net::answer<'a>(&self, &paperpaw_sdk::native::Host<'_>, paperpaw_sdk::native::net::RequestId, &mut [u8], &'a mut [u8]) -> core::result::Result<paperpaw_sdk::native::net::Answer<'a>, paperpaw_sdk::native::Error>
 pub fn paperpaw_sdk::native::net::Net::body<'a>(&self, &paperpaw_sdk::native::Host<'_>, paperpaw_sdk::native::net::RequestId, u32, &mut [u8], &'a mut [u8]) -> core::result::Result<&'a [u8], paperpaw_sdk::native::Error>
 pub fn paperpaw_sdk::native::net::Net::cancel(&self, &paperpaw_sdk::native::Host<'_>, u32, &mut [u8], &mut [u8]) -> core::result::Result<(), paperpaw_sdk::native::Error>
+pub fn paperpaw_sdk::native::net::Net::identity(&self, &paperpaw_sdk::native::Host<'_>, u32, &mut [u8], &mut [u8]) -> core::result::Result<[u8; 32], paperpaw_sdk::native::Error>
 pub fn paperpaw_sdk::native::net::Net::open(&paperpaw_sdk::native::Host<'_>) -> core::result::Result<Self, paperpaw_sdk::native::Error>
 pub fn paperpaw_sdk::native::net::Net::release(self, &paperpaw_sdk::native::Host<'_>) -> core::result::Result<(), paperpaw_sdk::native::Error>
 pub fn paperpaw_sdk::native::net::Net::request(&self, &paperpaw_sdk::native::Host<'_>, &paperpaw_sdk::native::net::Request<'_>, &mut [u8], &mut [u8]) -> core::result::Result<paperpaw_sdk::native::net::RequestId, paperpaw_sdk::native::Error>
@@ -3529,8 +3530,10 @@ pub fn paperpaw_sdk::native::net::ServedRequest<'_>::fmt(&self, &mut core::fmt::
 #[non_exhaustive] pub struct paperpaw_sdk::native::net::Server
 impl paperpaw_sdk::native::net::Server
 pub const fn paperpaw_sdk::native::net::Server::cable(u32) -> Self
+pub const fn paperpaw_sdk::native::net::Server::is_secure(&self) -> bool
 pub const fn paperpaw_sdk::native::net::Server::max_body(self, u64) -> core::result::Result<Self, paperpaw_sdk::native::Error>
 pub const fn paperpaw_sdk::native::net::Server::new(u32, u16) -> core::result::Result<Self, paperpaw_sdk::native::Error>
+pub const fn paperpaw_sdk::native::net::Server::secure(self) -> Self
 pub const fn paperpaw_sdk::native::net::Server::token(&self) -> u32
 pub struct paperpaw_sdk::native::net::ServerEvent<'a>
 impl<'a> paperpaw_sdk::native::net::ServerEvent<'a>

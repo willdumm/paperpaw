@@ -328,7 +328,7 @@ impl ShellHttp for Bridge {
     }
 
     fn listen(&self, server: u32, port: u32, address: &mut [u8]) -> Result<usize, ServerReason> {
-        self.serve_listen(server, port, address)
+        self.serve_listen(server, port, false, address)
     }
 
     fn unlisten(&self, server: u32) {
@@ -341,5 +341,18 @@ impl ShellHttp for Bridge {
 
     fn close_served(&self, request: u32, status: u32) {
         self.serve_close(request, status);
+    }
+
+    fn listen_secure(
+        &self,
+        server: u32,
+        port: u32,
+        address: &mut [u8],
+    ) -> Result<usize, ServerReason> {
+        self.serve_listen(server, port, true, address)
+    }
+
+    fn identity(&self) -> Option<[u8; 32]> {
+        self.serve_identity()
     }
 }

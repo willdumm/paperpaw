@@ -15415,6 +15415,14 @@
       "fields": [
         {"name": "data", "type": "bytes", "since": 1, "optional": false, "ordinal": null, "default": null, "max_bytes": 3584, "secret": true}
       ]
+    },
+    {
+      "id": 1188,
+      "name": "service.net_identity",
+      "since": 1,
+      "fields": [
+        {"name": "sha256", "type": "bytes", "since": 1, "optional": false, "ordinal": null, "default": null, "max_bytes": 32}
+      ]
     }
   ],
   "statuses": [
@@ -15727,7 +15735,7 @@
       {
         "key": "core.net",
         "major": 1,
-        "semantic_revision": 0,
+        "semantic_revision": 1,
         "min_table_bytes": 0,
         "since": 1
       },

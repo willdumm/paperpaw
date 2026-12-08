@@ -26,7 +26,7 @@ service core.library since=1 major=1 semantic_revision=0 min_table_bytes=0
 service core.lookup since=1 major=1 semantic_revision=0 min_table_bytes=0
 service core.device since=1 major=1 semantic_revision=0 min_table_bytes=0
 service core.files since=1 major=1 semantic_revision=0 min_table_bytes=0
-service core.net since=1 major=1 semantic_revision=0 min_table_bytes=0
+service core.net since=1 major=1 semantic_revision=1 min_table_bytes=0
 service core.secrets since=1 major=1 semantic_revision=0 min_table_bytes=0
 service core.work since=1 major=1 semantic_revision=0 min_table_bytes=0
 service core.sockets since=1 major=1 semantic_revision=0 min_table_bytes=0
@@ -1724,3 +1724,5 @@ field service.cry_rsa_public key 1
 field service.cry_rsa_public data 1
 record service.cry_bytes 1
 field service.cry_bytes data 1
+record service.net_identity 1
+field service.net_identity sha256 1

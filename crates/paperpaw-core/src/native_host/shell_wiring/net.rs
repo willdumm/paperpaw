@@ -231,6 +231,10 @@ pub struct NetLimits {
     /// (the X4: 1; at most 4). https requests and secure sockets take them
     /// in the order they ask.
     pub tls_sessions: u8,
+    /// Whether the shell serves HTTPS ([`ShellHttp::listen_secure`],
+    /// `network.md` 5.4): `serve` with the `tls` flag is `ERR_UNSUPPORTED`
+    /// without.
+    pub tls_server: bool,
 }
 
 impl NetLimits {
@@ -253,6 +257,7 @@ impl NetLimits {
             cable: false,
             servers: if pooled { 1 } else { 8 },
             tls_sessions: 1,
+            tls_server: false,
         }
     }
 
@@ -267,6 +272,13 @@ impl NetLimits {
     #[must_use]
     pub fn tls_sessions(mut self, sessions: u8) -> Self {
         self.tls_sessions = sessions;
+        self
+    }
+
+    /// Whether the shell serves HTTPS ([`ShellHttp::listen_secure`]).
+    #[must_use]
+    pub fn tls_server(mut self, offered: bool) -> Self {
+        self.tls_server = offered;
         self
     }
 
@@ -336,6 +348,26 @@ pub trait ShellHttp {
     /// Closes a served request with a status of the host's own (503 when the
     /// plugin was too slow), or without an answer.
     fn close_served(&self, request: u32, status: u32);
+    /// As [`ShellHttp::listen`], serving HTTPS with the device's own
+    /// certificate (`network.md` 5.4; never the cable). Core asks only where
+    /// [`NetLimits::tls_server`] is set.
+    ///
+    /// # Errors
+    /// As `listen`; the default refuses.
+    fn listen_secure(
+        &self,
+        server: u32,
+        port: u32,
+        address: &mut [u8],
+    ) -> Result<usize, ServerReason> {
+        let _ = (server, port, address);
+        Err(ServerReason::Refused)
+    }
+    /// The SHA-256 of the certificate the secure servers serve with, once
+    /// the device has one (a secure server has started); `None` before.
+    fn identity(&self) -> Option<[u8; 32]> {
+        None
+    }
 }
 
 /// The state of the device's network and clock. Core decides what the user's
@@ -402,6 +434,7 @@ impl NetInputs {
             max_body: self.limits.max_body,
             cable: self.limits.cable,
             servers: self.limits.servers,
+            tls_server: self.limits.tls_server,
         };
         let device = NetDevice::new(
             self.storage,

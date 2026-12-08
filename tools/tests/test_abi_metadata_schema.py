@@ -134,9 +134,12 @@ class MetadataSchemaTests(unittest.TestCase):
                           'core.net', 'core.plugin', 'core.plugin-usage', 'core.registry',
                           'core.secrets', 'core.sockets', 'core.test-echo', 'core.ui',
                           'core.usage', 'core.work', 'core.work-note'])
+        # core.net is at revision 1: op 8 `identity` (secure servers).
+        revisions = {'core.net': 1}
         for item in services:
             self.assertEqual((item['major'], item['semantic_revision'],
-                              item['min_table_bytes'], item['since']), (1, 0, 0, 1))
+                              item['min_table_bytes'], item['since']),
+                             (1, revisions.get(item['key'], 0), 0, 1))
         GEN.validate(self.schema)
         for bytes_ in (1, 2, 3):
             with self.subTest(min_table_bytes=bytes_):

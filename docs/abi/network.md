@@ -60,6 +60,7 @@ Input is one counted batch of at most `input_rows` records (`stages-services.md`
 | 5 | `serve` | mutate | `net_serve` | (none) | starts a server (5.1) |
 | 6 | `stop_serving` | mutate | `net_token` | (none) | stops the plugin's server with this token (5.1) |
 | 7 | `respond` | mutate | `net_response`, `net_header`*, `net_file`?, `net_body`? | (none) | answers a served request (5.3); `input_rows` 11 |
+| 8 | `identity` | query | `net_token` | `net_identity` | the SHA-256 of a secure server's certificate (5.4); since revision 1 |
 
 All ops: `max_input` 4,096, `max_reply` 4,096 (`body`) or 1,536 (the others), `bound: none`
 (nothing waits on the network inside a call; `respond` and `request` with a file only check the
@@ -315,7 +316,8 @@ file's size, 2.1).
 - [D] `net_serve`: `token` (the plugin's server number), `port` 1-65535, or 0 for the **cable**
   (served over USB to a computer, without a network, `CABLE_PORT` of interface 6; the X4 only),
   `max_body` the largest request body the server takes (0 for 4 MiB, vocabulary's import cap; at
-  most 64 MiB, `ERR_NO_SPACE` above; transfer passes its largest upload), `flags` none
+  most 64 MiB, `ERR_NO_SPACE` above; transfer passes its largest upload), `flags` bit 0 `tls`
+  (5.4; `ERR_UNSUPPORTED` on a device without secure servers, and for the cable), the other bits none
   (`ERR_UNSUPPORTED`). A plugin has at most 2 servers, and the device at most the profile's
   `SERVERS` of all plugins together (**1 on the X4**, 2 on the X4 Pro and Classic, 8 on others: a
   server's sockets and buffers cost up to about 48 KiB): past either, `ERR_BUSY` at once and
@@ -403,6 +405,26 @@ file's size, 2.1).
   `Cache-Control: no-store`. A request answered or ended is `ERR_NOT_FOUND`; another plugin's is
   `ERR_NOT_FOUND` too (never `ERR_DENIED`: request numbers say nothing about other plugins).
 
+### 5.4 Secure servers (`tls`, `identity`)
+
+- [D] A `serve` with `flags` bit 0 serves HTTPS (TLS 1.2, ECDHE with ECDSA, an AEAD suite) on its
+  port instead of HTTP. Everything else is as for HTTP: the same requests, events and answers. Only
+  devices whose firmware has a TLS server offer it (the X4 Classic); elsewhere `serve` with the bit
+  is `ERR_UNSUPPORTED` at once, and a plugin may serve plain HTTP instead.
+- [D] The certificate is the device's own, self-signed (`CN=PaperPaw`, a P-256 key): it hides
+  what is sent from others on the network, and proves nothing about the device. The host makes the
+  key once, keeps it sealed (`secrets.md`; on a device that cannot seal, a new key each start) and
+  the certificate beside it, so it stays the same from start to start. It is the same for every
+  plugin's secure server.
+- [D] A secure connection takes one of the device's TLS sessions (`tls_sessions`, shared with
+  https requests and secure sockets) for as long as it is open; one that finds none waits for one,
+  and gives up as a connection whose head does not come. One connection at a time is served
+  securely on the X4 Classic.
+- [D] `identity` with the plugin's server token replies `net_identity`: `sha256` the SHA-256 of the
+  certificate's DER (LocalSend's fingerprint of a device over HTTPS). `ERR_NOT_FOUND` for a token
+  with no secure server; `ERR_STATE` while the server has not started (the key is made when it
+  starts; ask after `event.server` `started`).
+
 ## 6. What stays in the SDK
 
 - `web.rs` (URL joining, percent coding, `basic_auth`, `base64`, the user agent), `served::key` and
@@ -427,6 +449,7 @@ file's size, 2.1).
 | 1157 | `service.net_bytes` | `data: bytes 3840` |
 | 1158 | `service.net_serve` | `token: u32`, `port: u32`, `flags: u32`, `max_body: u64` |
 | 1159 | `service.net_response` | `request: u32`, `status: u32`, `content_type: str 128` |
+| 1188 | `service.net_identity` | `sha256: bytes 32` |
 
 - [D] `net_header.value` carries `"secret": true`; the generator gains the attribute for service
   records (today it has it for growth commands' `str` fields, `SecretText`), so neither side's

@@ -1234,7 +1234,7 @@ pub static SERVICES: &[ServiceSchema] = &[
     ServiceSchema {
         key: "core.net",
         major: 1,
-        revision: 0,
+        revision: 1,
         test_only: false,
         ops: &[
             ServiceOp {
@@ -1339,6 +1339,21 @@ pub static SERVICES: &[ServiceSchema] = &[
                 max_reply: 1536,
                 bound: ServiceBound::None,
                 input_rows: 11,
+                paged: false,
+                reply_rows: 0,
+            },
+            ServiceOp {
+                id: 8,
+                name: "identity",
+                since: 1,
+                mutates: false,
+                feature: Some("uses.network"),
+                input: &[1153],
+                reply: &[1188],
+                max_input: 4096,
+                max_reply: 1536,
+                bound: ServiceBound::None,
+                input_rows: 1,
                 paged: false,
                 reply_rows: 0,
             },
@@ -2489,7 +2504,7 @@ pub mod core_net_v1 {
     /// Major version.
     pub const MAJOR: u16 = 1;
     /// Highest revision.
-    pub const REVISION: u16 = 0;
+    pub const REVISION: u16 = 1;
     /// Operation `request`.
     pub const OP_REQUEST: u32 = 1;
     /// Operation `cancel`.
@@ -2504,6 +2519,8 @@ pub mod core_net_v1 {
     pub const OP_STOP_SERVING: u32 = 6;
     /// Operation `respond`.
     pub const OP_RESPOND: u32 = 7;
+    /// Operation `identity`.
+    pub const OP_IDENTITY: u32 = 8;
 }
 
 /// Constants of `core.registry` major 1.

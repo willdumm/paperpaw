@@ -96,7 +96,7 @@ fn framed(tag: u32, body: &[u8]) -> Vec<u8> {
 /// Kinds only the host sends, each by its tag (`docs/abi/stages-services.md`).
 /// Every other known kind (`service.echo`, 1024, a service input, among them)
 /// is one a plugin sends.
-const HOST_ONLY: [u32; 154] = [
+const HOST_ONLY: [u32; 155] = [
     3,    // event.tick
     32,   // event.started
     33,   // event.resume
@@ -246,6 +246,7 @@ const HOST_ONLY: [u32; 154] = [
     1176, // service.sock_bytes
     1179, // service.sock_peer
     1187, // service.cry_bytes
+    1188, // service.net_identity
     109,  // event.text_typed
     88,   // event.document_changed
     110,  // event.lookup_ready

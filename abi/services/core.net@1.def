@@ -1,7 +1,7 @@
 {
   "key": "core.net",
   "major": 1,
-  "revision": 0,
+  "revision": 1,
   "since": 1,
   "test_only": false,
   "ops": [
@@ -113,6 +113,22 @@
       ],
       "input_rows": 11,
       "reply": [],
+      "max_input": 4096,
+      "max_reply": 1536,
+      "bound": "none"
+    },
+    {
+      "id": 8,
+      "name": "identity",
+      "since": 1,
+      "effect": "query",
+      "feature": "uses.network",
+      "input": [
+        "service.net_token"
+      ],
+      "reply": [
+        "service.net_identity"
+      ],
       "max_input": 4096,
       "max_reply": 1536,
       "bound": "none"

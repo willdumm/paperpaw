@@ -492,6 +492,9 @@ impl Loader {
         let net_limits = NetLimits::new(crate::host_net::POOL_BYTES, 2)
             .servers(SERVERS)
             .tls_sessions(crate::tls_slots::SESSIONS)
+            // HTTPS servers (`network.md` 5.4) where the firmware has
+            // mbedTLS's server side: the ESP32-S3 boards.
+            .tls_server(cfg!(target_arch = "xtensa"))
             // The computer's lines over the cable (`PPT/1`, `usb_lines`) reach the
             // plugin that serves `net_serve` port 0 (the transfer, #900).
             .cable(true)
@@ -504,6 +507,7 @@ impl Loader {
         match resources.wire(HostWiring::new().net(net).sockets(sockets).work(work)) {
             Ok(wired) => {
                 bridge.wired(storage.clone(), wired.net(), wired.sockets());
+                bridge.seal_with(self.secrets.own_sealer());
                 crate::device_host::wired_work();
             }
             Err(status) => {

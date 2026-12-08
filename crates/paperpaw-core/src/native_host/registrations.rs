@@ -287,6 +287,8 @@ pub use wire::{
     SERVICE_CRY_RSA_PUBLIC_TAG, ServiceCryAes, ServiceCryBytes, ServiceCryRsaPrivate,
     ServiceCryRsaPublic,
 };
+// A secure server's certificate (`network.md` 5.4): `core.net` row 1188.
+pub use wire::{SERVICE_NET_IDENTITY_TAG, ServiceNetIdentity};
 // Single-record and streaming decoders for plugin-side readers (lock format 8).
 pub use wire::{RECORD_CARRY_MAX_BYTES, RecordStream, record_decode_prefix, records_decode_single};
 // The host's decoders (lock format 10, #985): only records a plugin sends. The

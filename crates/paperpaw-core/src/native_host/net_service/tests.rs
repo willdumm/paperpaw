@@ -69,6 +69,10 @@ pub(crate) struct Fake {
     pub(crate) start_fails: Cell<Option<i32>>,
     pub(crate) demand: RefCell<Vec<bool>>,
     pub(crate) listens: RefCell<Vec<(u32, u32)>>,
+    /// The servers asked to listen securely.
+    pub(crate) secure: RefCell<Vec<u32>>,
+    /// What `identity` answers.
+    pub(crate) identity: Cell<Option<[u8; 32]>>,
     pub(crate) listen_result: RefCell<Option<Result<&'static str, u32>>>,
     pub(crate) unlistened: RefCell<Vec<u32>>,
     pub(crate) replies: RefCell<Vec<(u32, u32, Option<u64>)>>,
@@ -114,6 +118,8 @@ impl Fake {
             start_fails: Cell::new(None),
             demand: RefCell::new(Vec::new()),
             listens: RefCell::new(Vec::new()),
+            secure: RefCell::new(Vec::new()),
+            identity: Cell::new(None),
             listen_result: RefCell::new(None),
             unlistened: RefCell::new(Vec::new()),
             replies: RefCell::new(Vec::new()),
@@ -160,9 +166,13 @@ impl NetTransport for Fake {
         &self,
         server: u32,
         port: u32,
+        secure: bool,
         address: &mut std::string::String,
     ) -> Result<(), Refused> {
         self.listens.borrow_mut().push((server, port));
+        if secure {
+            self.secure.borrow_mut().push(server);
+        }
         match self
             .listen_result
             .borrow()
@@ -177,6 +187,9 @@ impl NetTransport for Fake {
     }
     fn unlisten(&self, server: u32) {
         self.unlistened.borrow_mut().push(server);
+    }
+    fn identity(&self) -> Option<[u8; 32]> {
+        self.identity.get()
     }
     fn reply(&self, request: u32, reply: &Reply<'_>) -> Result<(), i32> {
         if let Some(error) = self.reply_fails.get() {

@@ -83,6 +83,7 @@ pub mod remote;
 pub mod reset_note;
 pub mod rtc_guard;
 pub mod s3_band;
+pub mod self_signed;
 pub mod sent;
 pub mod sleeping;
 pub mod slept;

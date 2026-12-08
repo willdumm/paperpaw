@@ -113,6 +113,8 @@ pub(crate) struct NetProfile {
     /// they stop, fail or end (1 on the X4, 2 on the X4 Pro and Classic, 8
     /// elsewhere). A `serve` past it answers `ERR_BUSY` and opens nothing.
     pub(crate) servers: u32,
+    /// Whether `serve` with the `tls` flag is offered (5.4).
+    pub(crate) tls_server: bool,
 }
 
 impl NetProfile {
@@ -126,6 +128,7 @@ impl NetProfile {
         max_body: 45_056,
         cable: true,
         servers: 1,
+        tls_server: false,
     };
     /// Devices without a pool (Android, the emulator).
     pub(crate) const OTHER: Self = Self {
@@ -135,6 +138,7 @@ impl NetProfile {
         max_body: 1_048_576,
         cable: false,
         servers: 8,
+        tls_server: false,
     };
 }
 
@@ -193,7 +197,15 @@ pub(crate) trait NetTransport {
     fn abort(&self, id: u32);
     /// Listen on `port` (0: the cable), trying the next 20 ports when it is
     /// taken. The address that was got (`""` for the cable) or the reason.
-    fn listen(&self, server: u32, port: u32, address: &mut String) -> Result<(), Refused>;
+    fn listen(
+        &self,
+        server: u32,
+        port: u32,
+        secure: bool,
+        address: &mut String,
+    ) -> Result<(), Refused>;
+    /// The SHA-256 of the secure servers' certificate, once there is one.
+    fn identity(&self) -> Option<[u8; 32]>;
     /// Stop listening; the connections of the server end.
     fn unlisten(&self, server: u32);
     /// Send the answer of a served request and close it.
@@ -302,6 +314,7 @@ mod op {
     pub(super) const SERVE: u32 = 5;
     pub(super) const STOP_SERVING: u32 = 6;
     pub(super) const RESPOND: u32 = 7;
+    pub(super) const IDENTITY: u32 = 8;
 }
 
 /// The `core.net` backend.
@@ -347,6 +360,10 @@ pub(crate) fn backend(
             serving::stop_serving(host, who.owner, t.token).map(|()| 0)
         }
         op::RESPOND => serving::respond(host, who, input).map(|()| 0),
+        op::IDENTITY => {
+            let t: wire::ServiceNetToken = codec::single(input)?;
+            serving::identity(host, who.owner, t.token, out)
+        }
         _ => Err(ERR_UNSUPPORTED),
     }
 }

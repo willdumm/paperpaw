@@ -144,7 +144,7 @@ fn init() {
 }
 
 /// mbedTLS's random numbers for a session.
-unsafe extern "C" fn random(_: *mut c_void, out: *mut c_uchar, len: usize) -> c_int {
+pub(crate) unsafe extern "C" fn random(_: *mut c_void, out: *mut c_uchar, len: usize) -> c_int {
     // SAFETY: mbedTLS passes a buffer of `len` bytes.
     let out = unsafe { core::slice::from_raw_parts_mut(out, len) };
     esp_hal::rng::Rng::new().read(out);
@@ -205,6 +205,9 @@ pub struct Session {
     /// The host's name, for mbedTLS (which keeps a pointer to it).
     host: CString,
     handshaken: bool,
+    /// A server session's key and certificate, which mbedTLS points to.
+    #[cfg(all(feature = "ppn5", target_arch = "xtensa"))]
+    _identity: Option<alloc::rc::Rc<crate::tls_server::Identity>>,
     /// The device's TLS slot it holds: dropped last, after mbedTLS gave
     /// its memory back.
     _slot: Slot,
@@ -342,6 +345,8 @@ impl Session {
             checks: Box::new(Checks::new(trust)),
             host,
             handshaken: false,
+            #[cfg(all(feature = "ppn5", target_arch = "xtensa"))]
+            _identity: None,
             _slot: slot,
         };
         let checks = core::ptr::from_mut::<Checks>(&mut *session.checks).cast::<c_void>();
@@ -370,6 +375,57 @@ impl Session {
                 e => e,
             })?;
             check(mbedtls_ssl_set_hostname(&mut c.ssl, session.host.as_ptr()))?;
+            mbedtls_ssl_set_bio(&mut c.ssl, bio, Some(send), Some(receive), None);
+        }
+        Ok(session)
+    }
+
+    /// A server session in `slot` with the device's own key and certificate
+    /// (`tls_server`): no client certificate is asked for. The identity is
+    /// kept alive by the session for as long as mbedTLS points to it.
+    #[cfg(all(feature = "ppn5", target_arch = "xtensa"))]
+    pub fn server(
+        identity: alloc::rc::Rc<crate::tls_server::Identity>,
+        slot: Slot,
+    ) -> Result<Self, Error> {
+        use mbedtls_rs::sys::{
+            MBEDTLS_SSL_IS_SERVER, MBEDTLS_SSL_VERIFY_NONE, mbedtls_ssl_conf_own_cert,
+        };
+        init();
+        if !paperpaw_x4::tls_gate::session_fits(esp_alloc::HEAP.free(), crate::largest_block()) {
+            return Err(Error::Memory);
+        }
+        let (crt, pk) = identity.own();
+        let mut session = Self {
+            contexts: zeroed_contexts().ok_or(Error::Memory)?,
+            pipes: Box::default(),
+            checks: Box::new(Checks::new(&Trust::Authorities)),
+            host: CString::default(),
+            handshaken: false,
+            _identity: Some(identity),
+            _slot: slot,
+        };
+        let c = &mut *session.contexts;
+        let bio = core::ptr::from_mut::<Pipes>(&mut *session.pipes).cast::<c_void>();
+        // SAFETY: as in `new`; the key and certificate live in `identity`,
+        // which the session holds until after its contexts are freed.
+        unsafe {
+            mbedtls_ssl_init(&mut c.ssl);
+            mbedtls_ssl_config_init(&mut c.conf);
+            mbedtls_x509_crt_init(&mut c.no_roots);
+            check(mbedtls_ssl_config_defaults(
+                &mut c.conf,
+                MBEDTLS_SSL_IS_SERVER as c_int,
+                MBEDTLS_SSL_TRANSPORT_STREAM as c_int,
+                MBEDTLS_SSL_PRESET_DEFAULT as c_int,
+            ))?;
+            mbedtls_ssl_conf_authmode(&mut c.conf, MBEDTLS_SSL_VERIFY_NONE as c_int);
+            mbedtls_ssl_conf_rng(&mut c.conf, Some(random), core::ptr::null_mut());
+            check(mbedtls_ssl_conf_own_cert(&mut c.conf, crt, pk))?;
+            check(mbedtls_ssl_setup(&mut c.ssl, &c.conf)).map_err(|e| match e {
+                Error::Tls(MBEDTLS_ERR_SSL_ALLOC_FAILED) => Error::Memory,
+                e => e,
+            })?;
             mbedtls_ssl_set_bio(&mut c.ssl, bio, Some(send), Some(receive), None);
         }
         Ok(session)

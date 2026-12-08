@@ -434,7 +434,7 @@ fn received_bodies_are_cleared_under_the_plugin_folder() {
 fn a_server_address_comes_through_a_buffer_and_a_refusal_is_a_reason() {
     let f = fixture(x4());
     let mut address = String::new();
-    assert_eq!(f.device.listen(1, 8080, &mut address), Ok(()));
+    assert_eq!(f.device.listen(1, 8080, false, &mut address), Ok(()));
     assert_eq!(address, "192.168.1.2:80");
     for (reason, code) in [
         (ServerReason::NoNetwork, net_service::reason::NO_NETWORK),
@@ -444,14 +444,17 @@ fn a_server_address_comes_through_a_buffer_and_a_refusal_is_a_reason() {
         (ServerReason::Refused, net_service::reason::REFUSED),
     ] {
         *f.shell.listen_with.borrow_mut() = Some(Err(reason));
-        assert_eq!(f.device.listen(1, 8080, &mut String::new()), Err(code));
+        assert_eq!(
+            f.device.listen(1, 8080, false, &mut String::new()),
+            Err(code)
+        );
     }
     // An address longer than the event holds is the shell's refusal.
     *f.shell.listen_with.borrow_mut() = Some(Ok(
         "a-very-long-address-that-does-not-fit-in-sixty-four-bytes.example.org:65535",
     ));
     assert_eq!(
-        f.device.listen(1, 8080, &mut String::new()),
+        f.device.listen(1, 8080, false, &mut String::new()),
         Err(net_service::reason::REFUSED)
     );
 }
@@ -555,7 +558,7 @@ fn an_address_core_refuses_after_the_shell_listens_stops_the_shell_listening() {
     // Not text.
     *f.shell.listen_bytes.borrow_mut() = Some(vec![0xff, 0xfe]);
     assert_eq!(
-        f.device.listen(4, 8080, &mut String::new()),
+        f.device.listen(4, 8080, false, &mut String::new()),
         Err(net_service::reason::REFUSED)
     );
     assert_eq!(*f.shell.unlistened.borrow(), [4]);
@@ -563,13 +566,13 @@ fn an_address_core_refuses_after_the_shell_listens_stops_the_shell_listening() {
     *f.shell.listen_bytes.borrow_mut() = None;
     crate::native_host::net_service::fail_nth(1);
     assert_eq!(
-        f.device.listen(5, 8080, &mut String::new()),
+        f.device.listen(5, 8080, false, &mut String::new()),
         Err(net_service::reason::REFUSED)
     );
     crate::native_host::net_service::fail_nth(0);
     assert_eq!(*f.shell.unlistened.borrow(), [4, 5]);
     // An address that is kept is not stopped.
-    assert_eq!(f.device.listen(6, 8080, &mut String::new()), Ok(()));
+    assert_eq!(f.device.listen(6, 8080, false, &mut String::new()), Ok(()));
     assert_eq!(*f.shell.unlistened.borrow(), [4, 5]);
 }
 

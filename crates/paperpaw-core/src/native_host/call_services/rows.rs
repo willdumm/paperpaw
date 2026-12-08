@@ -104,6 +104,7 @@ pub(super) fn check(raw: &RawRecord<'_>) -> Result<(), i32> {
         wire::SERVICE_NET_STARTED_TAG => row::<wire::ServiceNetStarted>(raw),
         wire::SERVICE_NET_ANSWER_TAG => row::<wire::ServiceNetAnswer<'_>>(raw),
         wire::SERVICE_NET_BYTES_TAG => row::<wire::ServiceNetBytes<'_>>(raw),
+        wire::SERVICE_NET_IDENTITY_TAG => row::<wire::ServiceNetIdentity<'_>>(raw),
         wire::SERVICE_SEC_VALUE_TAG => row::<wire::ServiceSecValue<'_>>(raw),
         wire::SERVICE_SEC_ENTRY_TAG => row::<wire::ServiceSecEntry<'_>>(raw),
         wire::SERVICE_SEC_BYTES_TAG => row::<wire::ServiceSecBytes<'_>>(raw),
