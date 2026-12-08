@@ -320,6 +320,10 @@ fn the_plugin_heap_budget_is_named_or_follows_the_classes_named() {
         .wire(HostWiring::new().ui(MemoryClass::Large))
         .unwrap();
     assert_eq!(resources.plugin_heap_limit(), PLUGIN_HEAP_LARGE);
+    // A later wiring that names no class (the X4 shell wires the lookup
+    // and the hyphenation tables on their own) keeps the large budget.
+    resources.wire(HostWiring::new().lookup()).unwrap();
+    assert_eq!(resources.plugin_heap_limit(), PLUGIN_HEAP_LARGE);
     let resources = HostResources::try_new().unwrap();
     resources
         .wire(HostWiring::new().ui(MemoryClass::Large).plugin_heap(12_345))

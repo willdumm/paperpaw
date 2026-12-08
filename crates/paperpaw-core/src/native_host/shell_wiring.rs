@@ -491,12 +491,17 @@ impl HostResources {
             return Err(ERR_INVALID);
         }
         let mut wired = WiredHosts::default();
-        self.set_plugin_heap(
-            wiring
-                .plugin_heap
-                .unwrap_or_else(|| wiring.class_plugin_heap()),
-            wiring.plugin_heap.is_some(),
-        );
+        // A wiring that names no class and no budget (the network, the
+        // lookup, the hyphenation tables, wired on their own) leaves the
+        // budget as it is: it is no word on memory.
+        if wiring.plugin_heap.is_some() || wiring.ui.is_some() || wiring.documents.is_some() {
+            self.set_plugin_heap(
+                wiring
+                    .plugin_heap
+                    .unwrap_or_else(|| wiring.class_plugin_heap()),
+                wiring.plugin_heap.is_some(),
+            );
+        }
         if let Some(storage) = wiring.hyphenation {
             let tables = Rc::new(CardTables::new(storage));
             hosts.wire_hyphen(tables.clone())?;
