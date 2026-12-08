@@ -59,6 +59,30 @@ fn a_format_that_asks_and_says_yes_reads_the_book() {
 }
 
 #[test]
+fn a_siblings_format_is_asked_with_the_opened_file_name() {
+    const SIBLINGS: u32 = 1 << 4;
+    world(|w| {
+        w.install("epub", EPUB, &[format("epub", "epub", 0, 0)]);
+        w.install("plus", PLUS, &[format("epub", "epub", ASKS | SIBLINGS, 10)]);
+        w.sniffs.borrow_mut().push(PLUS);
+        let id = w.open(1, "books/a.epub").unwrap();
+        // Root 3 is the book's folder: `text` names the book, as in op 2.
+        assert_eq!(*w.sniff_texts.borrow(), ["a.epub"]);
+        assert_eq!(calls(w), [(PLUS, 1), (PLUS, 2)]);
+        assert_eq!(format_of(w, id), "plus.epub");
+    });
+}
+
+#[test]
+fn a_single_file_format_is_asked_with_no_text() {
+    world(|w| {
+        both(w);
+        w.open(1, "books/a.epub").unwrap();
+        assert_eq!(*w.sniff_texts.borrow(), [""]);
+    });
+}
+
+#[test]
 fn a_book_every_format_passes_on_fails_as_unsupported() {
     world(|w| {
         w.install("plus", PLUS, &[format("epub", "epub", ASKS, 10)]);

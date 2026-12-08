@@ -9,6 +9,7 @@ use crate::native_host::{
     admitted_features::AdmittedFeatures,
     doc_service::{self, Document, FormatCall, FormatRef, HOST_JOB, PrepareStep},
     fmt_call::{Route, Stage},
+    format_scope::BookKind,
     host_services::{Caller, HostServices},
 };
 use alloc::{string::String, vec::Vec};
@@ -60,7 +61,9 @@ impl DocState {
 
 impl Bound<'_> {
     /// Op 1 with `claimed` to `format` for `document`, its roots those of
-    /// the document (3 the book).
+    /// the document (3 the book). A `siblings` format is told the opened
+    /// file's name in `text`, as in its open (`document.md` 1, handing a
+    /// book on): its root 3 is the book's folder, which names no book.
     pub(super) fn ask(&self, document: u32, format: FormatRef) -> Result<bool, i32> {
         let (target, kind) = self.state.format_target(format)?;
         let _scope = self
@@ -72,7 +75,14 @@ impl Bound<'_> {
             images: &NoImages,
         };
         let mut reply = [0_u8; 64];
-        stage.ask(target, document, &mut reply)
+        if kind != BookKind::Siblings {
+            return stage.ask(target, document, "", &mut reply);
+        }
+        let mut result = Err(ERR_NOT_FOUND);
+        self.state.sibling(document, &mut |name| {
+            result = stage.ask(target, document, name, &mut reply);
+        });
+        result
     }
 
     /// One step of [`DocState::ask_waiting`] for `document`: `Ok(false)`

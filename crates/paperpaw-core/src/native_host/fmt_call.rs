@@ -370,12 +370,34 @@ impl<'a> Stage<'a> {
 
     /// Op 1 with `flags` bit 0 `claimed` (#242): whether the format that
     /// asks (`format.spec.flags` bit 5) reads `document`'s book, which is its
-    /// root 3 for the call (the caller's scope). No answer passes it on.
+    /// root 3 for the call (the caller's scope). `sibling` is the `text`, as
+    /// in op 2: for a `siblings` format the opened file's name within the
+    /// book's folder, else empty. No answer passes it on.
     ///
     /// # Errors
     /// As [`Stage::call`]: `ERR_BUSY` for a format plugin not made yet.
-    pub(crate) fn ask(&self, target: Target, document: u32, out: &mut [u8]) -> Result<bool, i32> {
-        let record = local::FmtCall::new(SNIFF, document, 0, 0, 0, 0, 0, CLAIMED, 0, 0, 0, "", &[]);
+    pub(crate) fn ask(
+        &self,
+        target: Target,
+        document: u32,
+        sibling: &str,
+        out: &mut [u8],
+    ) -> Result<bool, i32> {
+        let record = local::FmtCall::new(
+            SNIFF,
+            document,
+            0,
+            0,
+            0,
+            0,
+            0,
+            CLAIMED,
+            0,
+            0,
+            0,
+            sibling,
+            &[],
+        );
         let length = self.run(
             (target, &Cell::new(false)),
             &record,

@@ -68,7 +68,8 @@ owner decision 125). Records: `abi/services/core.document@1.def`.
   op 1). The host never guesses from the path beyond that.
 - [D] **Handing a book on** (#242, a format of picture books only). Before a format with bit 5
   `asks` opens a book (op 2), the host asks it: op 1 `sniff` with `flags` bit 0 `claimed`,
-  `document` the document it would read, `arg` empty, and root 3 the book (read only, as in op 2;
+  `document` the document it would read, `arg` empty, `text` as in op 2 (a `siblings` format's
+  opened file within the book's folder, else empty), and root 3 the book (read only, as in op 2;
   no root 4 or 6). `fmt.yes` takes the book; no row, or a failed call, hands it to the next format
   of the extension: the highest `priority` of those not asked yet, the first loaded among equals,
   whether it was the user's choice or not. A format that does not ask takes it as before. At most
@@ -662,7 +663,8 @@ and the SDK answers `Unsupported` there.
   op 1). The host never guesses from the path beyond that.
 - [D] **Handing a book on** (#242, a format of picture books only). Before a format with bit 5
   `asks` opens a book (op 2), the host asks it: op 1 `sniff` with `flags` bit 0 `claimed`,
-  `document` the document it would read, `arg` empty, and root 3 the book (read only, as in op 2;
+  `document` the document it would read, `arg` empty, `text` as in op 2 (a `siblings` format's
+  opened file within the book's folder, else empty), and root 3 the book (read only, as in op 2;
   no root 4 or 6). `fmt.yes` takes the book; no row, or a failed call, hands it to the next format
   of the extension: the highest `priority` of those not asked yet, the first loaded among equals,
   whether it was the user's choice or not. A format that does not ask takes it as before. At most

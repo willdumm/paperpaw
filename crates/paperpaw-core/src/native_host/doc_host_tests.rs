@@ -77,6 +77,8 @@ struct World<'a> {
     fail: Cell<u32>,
     /// The length of the bytes each sniff was given.
     sniffed: RefCell<Vec<usize>>,
+    /// The `text` each sniff carried.
+    sniff_texts: RefCell<Vec<std::string::String>>,
     /// The card, as the host reads and the format's cache is on it.
     card: Rc<paperpaw_sdk::MemoryStorage>,
     /// Whether the format writes a page of its cache in every call.
@@ -217,6 +219,9 @@ impl Frame for World<'_> {
                 if c.op == 2 {
                     self.open_flags.borrow_mut().push(c.flags);
                     self.open_conversions.borrow_mut().push(c.conversion);
+                }
+                if c.op == 1 {
+                    self.sniff_texts.borrow_mut().push(c.text.into());
                 }
                 (c.op, c.arg.len())
             }
@@ -574,6 +579,7 @@ fn world_in<R>(sheets: Option<&[&'static str]>, body: impl FnOnce(&World<'_>) ->
         sniffs: RefCell::new(Vec::new()),
         parked: RefCell::new(Vec::new()),
         sniffed: RefCell::new(Vec::new()),
+        sniff_texts: RefCell::new(Vec::new()),
         card,
         renames,
         makes_cache: Cell::new(false),
