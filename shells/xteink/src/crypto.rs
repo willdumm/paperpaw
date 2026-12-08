@@ -123,9 +123,8 @@ impl CryptoHost for MbedCrypto {
         let mode = (if decrypt { MBEDTLS_AES_DECRYPT } else { MBEDTLS_AES_ENCRYPT }) as c_int;
         // The firmware's mbedTLS is built without `CIPHER_MODE_CBC` (TLS does
         // not need it), so the chaining is done here over single blocks.
-        for block in data.chunks_exact_mut(16) {
-            let mut input = [0u8; 16];
-            input.copy_from_slice(block);
+        for block in data.as_chunks_mut::<16>().0 {
+            let mut input = *block;
             if !decrypt {
                 for (b, c) in input.iter_mut().zip(chain) {
                     *b ^= c;
@@ -145,7 +144,7 @@ impl CryptoHost for MbedCrypto {
                 // The cipher text of this block chains the next.
                 chain = input;
             } else {
-                chain.copy_from_slice(block);
+                chain = *block;
             }
         }
         Ok(())
