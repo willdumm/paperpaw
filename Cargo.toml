@@ -96,6 +96,7 @@ members = [
     "plugins/anki",
     "plugins/picture-frame",
     "plugins/sleepdash",
+    "plugins/localsend",
     "plugins/file-sync",
     "plugins/setup",
     "plugins/update",

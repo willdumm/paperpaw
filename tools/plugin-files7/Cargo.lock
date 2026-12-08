@@ -289,6 +289,7 @@ dependencies = [
  "paperpaw-plugin-koreader",
  "paperpaw-plugin-kosync",
  "paperpaw-plugin-launcher-simple",
+ "paperpaw-plugin-localsend",
  "paperpaw-plugin-lock",
  "paperpaw-plugin-mail",
  "paperpaw-plugin-menu",
@@ -498,6 +499,14 @@ dependencies = [
 [[package]]
 name = "paperpaw-plugin-launcher-simple"
 version = "1.0.1"
+dependencies = [
+ "paperpaw-sdk",
+ "paperpaw-ui-kit",
+]
+
+[[package]]
+name = "paperpaw-plugin-localsend"
+version = "0.1.0"
 dependencies = [
  "paperpaw-sdk",
  "paperpaw-ui-kit",

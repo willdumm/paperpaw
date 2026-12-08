@@ -1,0 +1,97 @@
+{
+  "abi_major": 7,
+  "entry": {
+    "align": 4,
+    "bytes": 20,
+    "layout": 1
+  },
+  "exports": [
+    {
+      "expected_bytes": 20,
+      "kind": 1,
+      "name": "PAPERPAW_ENTRY"
+    }
+  ],
+  "features": [
+    {
+      "key": "uses.library",
+      "required": false,
+      "revision": 1
+    },
+    {
+      "key": "uses.network",
+      "required": true,
+      "revision": 1
+    },
+    {
+      "key": "uses.storage",
+      "required": true,
+      "revision": 1
+    }
+  ],
+  "flags": 0,
+  "layout": 2,
+  "needs_minor": 1,
+  "prefix_bytes": 32,
+  "profile": {
+    "byte_order": "little",
+    "calling_convention": "riscv-ilp32-soft",
+    "entry_align": 4,
+    "entry_bytes": 20,
+    "entry_layout": 1,
+    "name": "esp32c3-riscv32imc-ilp32-soft-le",
+    "pointer_bits": 32
+  },
+  "services": [
+    {
+      "key": "core.device",
+      "major": 1,
+      "min_table_bytes": 0,
+      "semantic_revision": 0
+    },
+    {
+      "key": "core.document",
+      "major": 1,
+      "min_table_bytes": 0,
+      "semantic_revision": 0
+    },
+    {
+      "key": "core.files",
+      "major": 1,
+      "min_table_bytes": 0,
+      "semantic_revision": 0
+    },
+    {
+      "key": "core.library",
+      "major": 1,
+      "min_table_bytes": 0,
+      "semantic_revision": 0
+    },
+    {
+      "key": "core.net",
+      "major": 1,
+      "min_table_bytes": 0,
+      "semantic_revision": 0
+    },
+    {
+      "key": "core.secrets",
+      "major": 1,
+      "min_table_bytes": 0,
+      "semantic_revision": 0
+    },
+    {
+      "key": "core.sockets",
+      "major": 1,
+      "min_table_bytes": 0,
+      "semantic_revision": 0
+    },
+    {
+      "key": "core.ui",
+      "major": 1,
+      "min_table_bytes": 0,
+      "semantic_revision": 0
+    }
+  ],
+  "target": "esp32c3-riscv32imc-ilp32-soft-le",
+  "total_bytes": 329
+}

@@ -1,0 +1,178 @@
+{
+  "target": "esp32c3-riscv32imc-ilp32-soft-le",
+  "floor": 1,
+  "used": [
+    {
+      "kind": "host",
+      "name": "heap.alloc"
+    },
+    {
+      "kind": "host",
+      "name": "heap.dealloc"
+    },
+    {
+      "kind": "host",
+      "name": "heap.realloc"
+    },
+    {
+      "kind": "host",
+      "name": "clock.micros"
+    },
+    {
+      "kind": "host",
+      "name": "env.snapshot"
+    },
+    {
+      "kind": "host",
+      "name": "settings.read"
+    },
+    {
+      "kind": "host",
+      "name": "i18n.copy"
+    },
+    {
+      "kind": "host",
+      "name": "font.acquire"
+    },
+    {
+      "kind": "host",
+      "name": "handle.release"
+    },
+    {
+      "kind": "host",
+      "name": "canvas.fill_rect"
+    },
+    {
+      "kind": "host",
+      "name": "canvas.draw_line"
+    },
+    {
+      "kind": "host",
+      "name": "canvas.fill_round"
+    },
+    {
+      "kind": "host",
+      "name": "canvas.stroke_round"
+    },
+    {
+      "kind": "host",
+      "name": "text.measure"
+    },
+    {
+      "kind": "host",
+      "name": "text.draw"
+    },
+    {
+      "kind": "host",
+      "name": "commands.submit"
+    },
+    {
+      "kind": "host",
+      "name": "registrations.submit"
+    },
+    {
+      "kind": "host",
+      "name": "i18n.format"
+    },
+    {
+      "kind": "host",
+      "name": "text.metrics"
+    },
+    {
+      "kind": "host",
+      "name": "text.ink"
+    },
+    {
+      "kind": "host",
+      "name": "canvas.clip"
+    },
+    {
+      "kind": "host",
+      "name": "services.query"
+    },
+    {
+      "kind": "host",
+      "name": "storage.write"
+    },
+    {
+      "kind": "host",
+      "name": "storage.append"
+    },
+    {
+      "kind": "host",
+      "name": "storage.remove"
+    },
+    {
+      "kind": "host",
+      "name": "storage.sync"
+    },
+    {
+      "kind": "host",
+      "name": "storage.rename"
+    },
+    {
+      "kind": "host",
+      "name": "blob.read"
+    },
+    {
+      "kind": "host",
+      "name": "blob.release"
+    },
+    {
+      "kind": "callback",
+      "name": "drop"
+    },
+    {
+      "kind": "callback",
+      "name": "dispatch_event"
+    },
+    {
+      "kind": "callback",
+      "name": "draw"
+    },
+    {
+      "kind": "callback",
+      "name": "input"
+    },
+    {
+      "kind": "host",
+      "name": "i18n.digits"
+    },
+    {
+      "kind": "host",
+      "name": "storage.size"
+    },
+    {
+      "kind": "host",
+      "name": "storage.read_at"
+    },
+    {
+      "kind": "host",
+      "name": "canvas.draw_image"
+    }
+  ],
+  "services": [
+    "core.device",
+    "core.document",
+    "core.files",
+    "core.library",
+    "core.net",
+    "core.secrets",
+    "core.sockets",
+    "core.ui"
+  ],
+  "features": [
+    {
+      "key": "uses.library",
+      "required": false
+    },
+    {
+      "key": "uses.network",
+      "required": true
+    },
+    {
+      "key": "uses.storage",
+      "required": true
+    }
+  ]
+}

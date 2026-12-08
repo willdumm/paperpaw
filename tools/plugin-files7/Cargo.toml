@@ -413,6 +413,12 @@ test = false
 bench = false
 
 [[bin]]
+name = "localsend"
+path = "src/bin/localsend.rs"
+test = false
+bench = false
+
+[[bin]]
 name = "file-sync"
 path = "src/bin/file-sync.rs"
 test = false
@@ -516,6 +522,7 @@ paperpaw-plugin-aids = { path = "../../plugins/aids", features = ["native-entry"
 paperpaw-plugin-anki = { path = "../../plugins/anki", features = ["native-entry"] }
 paperpaw-plugin-picture-frame = { path = "../../plugins/picture-frame", features = ["native-entry"] }
 paperpaw-plugin-sleepdash = { path = "../../plugins/sleepdash", features = ["native-entry"] }
+paperpaw-plugin-localsend = { path = "../../plugins/localsend", features = ["native-entry"] }
 paperpaw-plugin-file-sync = { path = "../../plugins/file-sync", features = ["native-entry"] }
 paperpaw-plugin-home = { path = "../../plugins/home", features = ["native-entry"] }
 paperpaw-plugin-mail = { path = "../../plugins/mail", features = ["native-entry"] }
