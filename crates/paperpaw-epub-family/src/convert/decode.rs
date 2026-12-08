@@ -3,9 +3,10 @@
 
 use alloc::vec::Vec;
 
+use crate::archive::Archive;
 use paperpaw_sdk::Storage;
 use paperpaw_sdk::document::DocumentError;
-use paperpaw_sdk::zip::{Entry, ZipArchive};
+use paperpaw_sdk::zip::Entry;
 
 use super::*;
 
@@ -38,7 +39,7 @@ const SIZE_HEAD: usize = 16 * 1024;
 /// The size of picture `path` of the archive, from its first bytes.
 pub(super) fn image_size(
     storage: &dyn Storage,
-    archive: &ZipArchive,
+    archive: &Archive,
     path: &str,
 ) -> Option<(u32, u32)> {
     let entry = archive.entry(storage, path).ok()??;
@@ -80,7 +81,7 @@ pub(super) fn image_size(
 /// A compressed entry of the archive, inflated as it is read.
 struct EntrySource<'a> {
     storage: &'a dyn Storage,
-    reader: paperpaw_sdk::zip::EntryReader<'a>,
+    reader: crate::archive::Reader<'a>,
 }
 
 impl paperpaw_sdk::image::Source for EntrySource<'_> {
@@ -118,7 +119,7 @@ impl paperpaw_sdk::image::Source for Headed<'_> {
 /// short for both at once, inflated to a temporary file first).
 pub(crate) fn decode_image(
     storage: &dyn Storage,
-    archive: &ZipArchive,
+    archive: &Archive,
     path: &str,
     cache: &str,
     dir: &str,
@@ -137,7 +138,7 @@ pub(crate) fn decode_image(
 /// Decodes the image of archive entry `entry` as [`decode_image`] does.
 pub(crate) fn decode_entry(
     storage: &dyn Storage,
-    archive: &ZipArchive,
+    archive: &Archive,
     entry: &Entry,
     cache: &str,
     dir: &str,
@@ -174,14 +175,17 @@ pub(crate) fn decode_entry(
     let temp = alloc::format!("{dir}/image.tmp");
     storage.write(&temp, &[])?;
     let mut failed = None;
+    // Counted: a decrypted entry is not as long as its size says.
+    let mut copied_len = 0u64;
     let copied = archive.stream(storage, entry, &mut |chunk| {
         failed = storage.append(&temp, chunk).err();
+        copied_len += chunk.len() as u64;
         failed.is_none()
     });
     let result = match (copied, failed) {
         (Err(e), _) => Err(error(e)),
         (Ok(()), Some(e)) => Err(DocumentError::Storage(e)),
-        (Ok(()), None) => decode_range(storage, &temp, 0, u64::from(entry.size), cache, fit, color),
+        (Ok(()), None) => decode_range(storage, &temp, 0, copied_len, cache, fit, color),
     };
     // On every way out: a copy that found no memory left an empty file
     // behind (#250).
@@ -215,7 +219,7 @@ fn png_data(head: &[u8]) -> Option<u64> {
 /// 32 KiB of rows) or a long JPEG would hold the reader's beside it, 46 KiB
 /// more. Its first bytes are inflated to tell, then the reader's window is
 /// given back.
-fn through_file(storage: &dyn Storage, archive: &ZipArchive, entry: &Entry) -> bool {
+fn through_file(storage: &dyn Storage, archive: &Archive, entry: &Entry) -> bool {
     let mut through = false;
     let _ = archive.stream(storage, entry, &mut |head| {
         through = if head.starts_with(b"\x89PNG\r\n\x1a\n") {

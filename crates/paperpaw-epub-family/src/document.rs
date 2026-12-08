@@ -1,4 +1,5 @@
 use alloc::borrow::Cow;
+use alloc::rc::Rc;
 use alloc::string::String;
 use alloc::vec::Vec;
 use core::cell::{Cell, OnceCell, RefCell};
@@ -12,6 +13,7 @@ use paperpaw_sdk::zip::ZipArchive;
 use paperpaw_sdk::{Storage, StorageError};
 
 use crate::PLUGIN;
+use crate::archive::{Archive, EntryCipher};
 use crate::cached;
 use crate::convert::{self, CachePaths, INDEX};
 use crate::fallible;
@@ -148,24 +150,41 @@ impl Styled {
 #[derive(Debug)]
 struct LazyArchive {
     path: String,
-    opened: OnceCell<ZipArchive>,
+    /// What decrypts the book's encrypted entries, where it has the key.
+    cipher: Option<Cipher>,
+    opened: OnceCell<Archive>,
+}
+
+/// [`EntryCipher`] for a `Debug` holder.
+#[derive(Clone)]
+struct Cipher(Rc<dyn EntryCipher>);
+
+impl core::fmt::Debug for Cipher {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.write_str("Cipher")
+    }
 }
 
 impl LazyArchive {
-    fn new(path: &str) -> Result<Self, DocumentError> {
+    fn new(path: &str, cipher: Option<Rc<dyn EntryCipher>>) -> Result<Self, DocumentError> {
         Ok(Self {
             path: fallible::string(path)?,
+            cipher: cipher.map(Cipher),
             opened: OnceCell::new(),
         })
     }
 
     /// The archive, opened if it was not. A zip that cannot be read is an error
     /// of this call, not of the book's opening.
-    fn get(&self, storage: &dyn Storage) -> Result<&ZipArchive, DocumentError> {
+    fn get(&self, storage: &dyn Storage) -> Result<&Archive, DocumentError> {
         if let Some(archive) = self.opened.get() {
             return Ok(archive);
         }
-        let archive = ZipArchive::open(storage, &self.path).map_err(package::error)?;
+        let zip = ZipArchive::open(storage, &self.path).map_err(package::error)?;
+        let archive = match &self.cipher {
+            Some(Cipher(cipher)) => Archive::decrypting(storage, zip, cipher.clone())?,
+            None => Archive::plain(zip),
+        };
         Ok(self.opened.get_or_init(|| archive))
     }
 }
@@ -474,6 +493,7 @@ impl EpubDocument {
             (styles, "", None),
             false,
             (convert::IMAGE_FIT, paperpaw_sdk::COVER_FIT),
+            None,
         )
     }
 
@@ -495,6 +515,37 @@ impl EpubDocument {
         options: &paperpaw_sdk::OpenOptions,
         prepared: &PreparedCss,
     ) -> Result<Self, DocumentError> {
+        Self::open_keyed(storage, path, options, prepared, None)
+    }
+
+    /// As [`EpubDocument::open_options`], for a book whose entries
+    /// `META-INF/encryption.xml` lists as AES-CBC: `cipher` decrypts them
+    /// as they are read (see [`EntryCipher`]). Decrypted content is
+    /// converted into the book's cache as any book's is: a caller that must
+    /// not have it on the card in the clear gives a storage that encrypts
+    /// root 6.
+    pub fn open_encrypted(
+        storage: &dyn Storage,
+        path: &str,
+        options: &paperpaw_sdk::OpenOptions,
+        cipher: Rc<dyn EntryCipher>,
+    ) -> Result<Self, DocumentError> {
+        Self::open_keyed(
+            storage,
+            path,
+            options,
+            &PreparedCss::default(),
+            Some(cipher),
+        )
+    }
+
+    fn open_keyed(
+        storage: &dyn Storage,
+        path: &str,
+        options: &paperpaw_sdk::OpenOptions,
+        prepared: &PreparedCss,
+        cipher: Option<Rc<dyn EntryCipher>>,
+    ) -> Result<Self, DocumentError> {
         let styles = options.publisher_styles;
         let user_css = prepared.take(path, styles, &options.css);
         Self::open_styled(
@@ -503,6 +554,7 @@ impl EpubDocument {
             (styles, &options.css, user_css),
             options.color,
             (options.image_fit, options.cover_fit),
+            cipher,
         )
     }
 
@@ -561,8 +613,9 @@ impl EpubDocument {
         (styles, plugin_css, user_css): (bool, &str, Option<String>),
         color: bool,
         (image_fit, cover_fit): (Fit, Fit),
+        cipher: Option<Rc<dyn EntryCipher>>,
     ) -> Result<Self, DocumentError> {
-        let archive = LazyArchive::new(path)?;
+        let archive = LazyArchive::new(path, cipher)?;
         let cache = book_cache(path)?;
         let book = fallible::fingerprint(storage, path)?;
         let (package, state) = match package::load(storage, &cache, &book)? {

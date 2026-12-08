@@ -71,14 +71,16 @@ const FLAG_XPOINTERS: u32 = 1 << 2;
 const FLAG_LABELS: u32 = 1 << 4;
 const FLAG_RTL: u32 = 1 << 5;
 
-/// How a format opens its book: from the callback's storage, the file's name
-/// in its folder (`""` when the book is the file itself) and the options of
-/// the call.
 /// Whether a format reads a book it is asked about (`format.spec` `asks`): from
 /// the callback's storage and the file's name in its folder.
 pub type Claims = fn(&dyn Storage, &str) -> bool;
 
-pub type Opener = fn(&dyn Storage, &str, &OpenOptions) -> Result<Box<dyn Document>, DocumentError>;
+/// How a format opens its book: from the callback's storage, the file's name
+/// in its folder (`""` when the book is the file itself) and the options of
+/// the call. A closure, so it may hold what the format keeps (e.g. the keys
+/// of encrypted books).
+pub type Opener =
+    Box<dyn Fn(&dyn Storage, &str, &OpenOptions) -> Result<Box<dyn Document>, DocumentError>>;
 
 /// How a format opens a book at once where it is converted already: the
 /// book opened as [`Opener`] does, `None` where its first open converts it
@@ -189,12 +191,13 @@ impl FormatProvider {
     #[must_use]
     pub fn new(
         format: &'static str,
-        opener: Opener,
+        opener: impl Fn(&dyn Storage, &str, &OpenOptions) -> Result<Box<dyn Document>, DocumentError>
+        + 'static,
         cache: String,
         sniffs: fn(&[u8]) -> bool,
     ) -> Self {
         Self {
-            opener,
+            opener: Box::new(opener),
             first_open: None,
             format,
             cache,

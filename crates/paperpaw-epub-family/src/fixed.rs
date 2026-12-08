@@ -14,6 +14,7 @@
 use alloc::string::String;
 use alloc::vec::Vec;
 
+use crate::archive::Archive;
 use paperpaw_sdk::Storage;
 use paperpaw_sdk::digest::fnv1a64;
 use paperpaw_sdk::document::{DocumentError, PageProgression};
@@ -61,7 +62,7 @@ struct Opf {
 /// the archive) onto `items`.
 fn manifest_item(
     storage: &dyn Storage,
-    archive: &ZipArchive,
+    archive: &Archive,
     base: &str,
     attrs: &Attrs<'_>,
     items: &mut Vec<(u64, u32)>,
@@ -104,7 +105,7 @@ fn spine_item(attrs: &Attrs<'_>) -> Result<(u64, u8), DocumentError> {
     Ok((id, asks))
 }
 
-fn read_opf(storage: &dyn Storage, archive: &ZipArchive, path: &str) -> Result<Opf, DocumentError> {
+fn read_opf(storage: &dyn Storage, archive: &Archive, path: &str) -> Result<Opf, DocumentError> {
     let base = fallible::string(dir_of(path))?;
     let mut opf = Opf::default();
     // Whether the text read is the layout's `<meta>`'s, and that text.
@@ -179,11 +180,7 @@ struct Page {
 }
 
 /// Reads the spine item `record`: the first picture it shows and its text.
-fn read_page(
-    storage: &dyn Storage,
-    archive: &ZipArchive,
-    record: u32,
-) -> Result<Page, DocumentError> {
+fn read_page(storage: &dyn Storage, archive: &Archive, record: u32) -> Result<Page, DocumentError> {
     let entry = archive.entry_by_record(storage, record).map_err(error)?;
     let base = fallible::string(dir_of(&entry.name))?;
     let mut page = Page {
@@ -264,7 +261,7 @@ fn is_picture(path: &str) -> bool {
 /// that is not one of pictures.
 fn list_pages(
     storage: &dyn Storage,
-    archive: &ZipArchive,
+    archive: &Archive,
     opf: &Opf,
     list: &str,
 ) -> Result<u32, DocumentError> {
@@ -332,7 +329,7 @@ pub(crate) fn open(
     path: &str,
     options: &paperpaw_sdk::OpenOptions,
 ) -> Result<Option<CbzDocument>, DocumentError> {
-    let archive = ZipArchive::open(storage, path).map_err(error)?;
+    let archive = Archive::plain(ZipArchive::open(storage, path).map_err(error)?);
     let package = package_path(storage, &archive)?;
     let cache = fallible::kept_path(&fallible::plugin_dir(PLUGIN.as_str())?, "fxd-", path)?;
     let stamp = fallible::try_format!(

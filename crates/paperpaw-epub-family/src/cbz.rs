@@ -15,6 +15,7 @@ use alloc::string::String;
 use alloc::vec::Vec;
 use core::cmp::Ordering;
 
+use crate::archive::Archive;
 use paperpaw_sdk::Storage;
 use paperpaw_sdk::document::{
     Align, Block, BlockKind, Document, DocumentError, ImageRef, Locator, Metadata, OffsetMap,
@@ -61,7 +62,7 @@ pub const LEFT_TO_RIGHT: &str = "format-cbz.direction.ltr";
 /// An open comic book.
 #[derive(Debug)]
 pub struct CbzDocument {
-    archive: ZipArchive,
+    archive: Archive,
     /// The number of pages; where each is in the archive is in the cache
     /// (`pages.bin`: the record of `ComicInfo.xml`, then the pages' in
     /// reading order, a u32 each), so the names are put in order once.
@@ -135,7 +136,7 @@ impl CbzDocument {
     /// A book of whole pages whose list (`pages.bin` in `cache`) is made: a
     /// fixed-layout EPUB's.
     pub(crate) fn from_pages(
-        archive: ZipArchive,
+        archive: Archive,
         pages: u32,
         cache: String,
         metadata: Metadata,
@@ -165,7 +166,7 @@ impl CbzDocument {
         path: &str,
         options: &paperpaw_sdk::OpenOptions,
     ) -> Result<Self, DocumentError> {
-        let archive = ZipArchive::open(storage, path).map_err(error)?;
+        let archive = Archive::plain(ZipArchive::open(storage, path).map_err(error)?);
         let cache = fallible::kept_path(&fallible::plugin_dir(PLUGIN.as_str())?, "cbz-", path)?;
         // Pictures decoded from another file of the same name go.
         let stamp = fallible::try_format!("{}\n", fallible::fingerprint(storage, path)?)?;
@@ -351,11 +352,7 @@ impl CbzDocument {
 /// of the pictures in reading order, the first [`MAX_PAGES`]. Their names
 /// are held in [`MAX_NAMES`] bytes: past that, the last in reading order
 /// go, so those kept are always the first. How many pages.
-fn list_pages(
-    storage: &dyn Storage,
-    archive: &ZipArchive,
-    list: &str,
-) -> Result<u32, DocumentError> {
+fn list_pages(storage: &dyn Storage, archive: &Archive, list: &str) -> Result<u32, DocumentError> {
     let mut pages: Vec<(String, u32)> = Vec::new();
     let mut bytes = 0;
     let mut info = NO_INFO;
@@ -500,7 +497,7 @@ impl Info {
 /// no more than [`MAX_INFO`] bytes are read.
 fn comic_info(
     storage: &dyn Storage,
-    archive: &ZipArchive,
+    archive: &Archive,
     entry: &paperpaw_sdk::zip::Entry,
 ) -> Result<Option<Metadata>, DocumentError> {
     let mut info = Info {

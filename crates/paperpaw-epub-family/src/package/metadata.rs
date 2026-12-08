@@ -3,11 +3,11 @@
 use alloc::string::String;
 use alloc::vec::Vec;
 
+use crate::archive::Archive;
 use paperpaw_sdk::Storage;
 use paperpaw_sdk::digest::fnv1a64;
 use paperpaw_sdk::document::{DocumentError, Metadata, PageProgression};
 use paperpaw_sdk::xml::{Attrs, Token, decode, local_name};
-use paperpaw_sdk::zip::ZipArchive;
 
 use super::{
     MAX_AUTHORS, MAX_SPINE, MAX_SUBJECTS, Opf, capture, keep, own, plain_text, tokenize, value,
@@ -18,7 +18,7 @@ use crate::fallible;
 /// `opf_path`.
 pub(super) fn read_metadata(
     storage: &dyn Storage,
-    archive: &ZipArchive,
+    archive: &Archive,
     opf_path: &str,
 ) -> Result<Opf, DocumentError> {
     let mut reader = Reader::default();

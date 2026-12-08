@@ -23,12 +23,13 @@ use alloc::borrow::Cow;
 use alloc::string::{String, ToString};
 use alloc::vec::Vec;
 
+use crate::archive::Archive;
 use paperpaw_sdk::Storage;
 use paperpaw_sdk::config;
 use paperpaw_sdk::digest::fnv1a64;
 use paperpaw_sdk::document::{DocumentError, Metadata, PageProgression};
 use paperpaw_sdk::xml::{Token, Tokenizer, local_name};
-use paperpaw_sdk::zip::{ZipArchive, ZipError};
+use paperpaw_sdk::zip::ZipError;
 
 use crate::css;
 use crate::fallible;
@@ -112,7 +113,7 @@ fn malformed(message: &'static str) -> DocumentError {
 /// of the contents mostly lead into the file of the one before.
 struct Sections<'a> {
     storage: &'a dyn Storage,
-    archive: &'a ZipArchive,
+    archive: &'a Archive,
     spine: &'a [Chapter],
     last: core::cell::RefCell<Option<(String, Option<u32>)>>,
 }
@@ -137,7 +138,7 @@ impl Sections<'_> {
 /// Tokenizes an archive entry while it is inflated.
 pub(crate) fn tokenize(
     storage: &dyn Storage,
-    archive: &ZipArchive,
+    archive: &Archive,
     name: &str,
     handle: &mut dyn FnMut(Token<'_>),
 ) -> Result<(), DocumentError> {
@@ -441,7 +442,7 @@ fn load_spine(
 /// `META-INF/encryption.xml` says they are obfuscated.
 fn write_fonts(
     storage: &dyn Storage,
-    archive: &ZipArchive,
+    archive: &Archive,
     cache: &str,
     faces: &[css::FontFace],
     identifier: &str,
@@ -658,7 +659,7 @@ impl<'a> TocWriter<'a> {
 /// nothing written: its metadata, chapters and cover. The contents and
 /// how long they are, the stylesheets and the fonts come with [`build`],
 /// once the book is read (a walk of the library needs none of them).
-pub(crate) fn read(storage: &dyn Storage, archive: &ZipArchive) -> Result<Package, DocumentError> {
+pub(crate) fn read(storage: &dyn Storage, archive: &Archive) -> Result<Package, DocumentError> {
     let opf_path = package_path(storage, archive)?;
     let opf = read_metadata(storage, archive, &opf_path)?;
     let items = read_manifest(storage, archive, &opf_path, &opf)?;
@@ -674,7 +675,7 @@ pub(crate) fn read(storage: &dyn Storage, archive: &ZipArchive) -> Result<Packag
 /// it: for a book read otherwise (a fixed-layout book of pictures, `fixed`).
 pub(crate) fn read_book_metadata(
     storage: &dyn Storage,
-    archive: &ZipArchive,
+    archive: &Archive,
     opf_path: &str,
 ) -> Result<Metadata, DocumentError> {
     Ok(read_metadata(storage, archive, opf_path)?.metadata)
@@ -716,7 +717,7 @@ fn source_stamp(book: &str) -> Result<String, DocumentError> {
 /// the book of fingerprint `book`.
 pub(crate) fn build(
     storage: &dyn Storage,
-    archive: &ZipArchive,
+    archive: &Archive,
     cache: &str,
     book: &str,
 ) -> Result<Package, DocumentError> {
@@ -756,7 +757,7 @@ pub(crate) fn build(
 /// Where the package document is (`META-INF/container.xml` says).
 pub(crate) fn package_path(
     storage: &dyn Storage,
-    archive: &ZipArchive,
+    archive: &Archive,
 ) -> Result<String, DocumentError> {
     // container.xml → path of the OPF package document.
     let mut opf_path = None;
@@ -807,7 +808,7 @@ struct Items {
 /// Second pass: the manifest's items the first pass asks for.
 fn read_manifest(
     storage: &dyn Storage,
-    archive: &ZipArchive,
+    archive: &Archive,
     opf_path: &str,
     opf: &Opf,
 ) -> Result<Items, DocumentError> {
@@ -915,7 +916,7 @@ fn read_manifest(
 /// the contents have.
 fn write_toc(
     storage: &dyn Storage,
-    archive: &ZipArchive,
+    archive: &Archive,
     cache: &str,
     spine: &[Chapter],
     nav: Option<&str>,
@@ -1030,7 +1031,7 @@ fn write_spine(storage: &dyn Storage, cache: &str, spine: &[Chapter]) -> Result<
 /// Writes the book's styles and its fonts.
 fn write_styles(
     storage: &dyn Storage,
-    archive: &ZipArchive,
+    archive: &Archive,
     cache: &str,
     stylesheets: &[String],
     identifier: &str,

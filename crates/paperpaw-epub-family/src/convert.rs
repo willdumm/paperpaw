@@ -59,12 +59,13 @@ use alloc::boxed::Box;
 use alloc::string::String;
 use alloc::vec::Vec;
 
+use crate::archive::Archive;
 use paperpaw_sdk::Storage;
 use paperpaw_sdk::document::{Align, BlockKind, DocumentError, Run, TextStyle};
 use paperpaw_sdk::image::Fit;
 use paperpaw_sdk::lang::{Direction, Lang};
 use paperpaw_sdk::xml::{local_name, try_decode};
-use paperpaw_sdk::zip::{Entry, ZipArchive};
+use paperpaw_sdk::zip::Entry;
 
 use crate::css::{self, Rules};
 use crate::fallible::{self, TryPush, TryPushStr};
@@ -171,7 +172,7 @@ const FLAG_CONTINUED: u8 = 2;
 pub(crate) enum Source<'a> {
     /// A chapter of an EPUB.
     Zip {
-        archive: &'a ZipArchive,
+        archive: &'a Archive,
         entry: &'a Entry,
     },
     /// An HTML file in storage. `<script>` and `<style>` hold raw text,

@@ -3,10 +3,10 @@
 
 use alloc::string::String;
 
+use crate::archive::Archive;
 use paperpaw_sdk::Storage;
 use paperpaw_sdk::document::DocumentError;
 use paperpaw_sdk::xml::{Token, decode, local_name};
-use paperpaw_sdk::zip::ZipArchive;
 
 use super::{capture, clean, dir_of, keep, tokenize, try_resolve};
 use crate::fallible;
@@ -17,7 +17,7 @@ pub(super) type AddToc<'a> = dyn FnMut(String, u8, &str, Option<&str>) + 'a;
 /// the printed pages of `<nav epub:type="page-list">` for `page`.
 pub(super) fn read_nav(
     storage: &dyn Storage,
-    archive: &ZipArchive,
+    archive: &Archive,
     path: &str,
     add: &mut AddToc<'_>,
     page: &mut dyn FnMut(String, &str, Option<&str>),
@@ -108,7 +108,7 @@ pub(super) fn read_nav(
 /// inside `<navMap>` (page lists and other lists are not chapters).
 pub(super) fn read_ncx(
     storage: &dyn Storage,
-    archive: &ZipArchive,
+    archive: &Archive,
     path: &str,
     add: &mut AddToc<'_>,
 ) -> Result<(), DocumentError> {
