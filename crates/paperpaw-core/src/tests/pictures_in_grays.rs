@@ -629,3 +629,35 @@ fn a_book_page_is_drawn_once_not_counted_first() {
     assert_eq!(page_draws(true), 1);
     assert_eq!(page_draws(false), 1);
 }
+
+#[test]
+fn menu_text_gets_its_grays_after_a_rest_where_asked_and_not_on_a_book_page() {
+    // A screen with no pictures, the interface's text in grays.
+    let on = "[core]\nui-text-in-grays = true\n";
+    let (mut kernel, grays) = comes_up_in_grays(PixelFormat::Mono1, false, on);
+    assert!(!grays);
+    let effects = after_the_calm(&mut kernel);
+    assert!(effects.refresh().is_some() && effects.grays());
+    render(&mut kernel);
+    // Once only.
+    let effects = kernel.tick(Instant(9_000));
+    assert!(effects.refresh().is_none() && effects.wake_at().is_none());
+    // Also with pictures in grays off.
+    let both = "[core]\nui-text-in-grays = true\npictures-in-grays = false\n";
+    let (mut kernel, _) = comes_up_in_grays(PixelFormat::Mono1, false, both);
+    assert!(after_the_calm(&mut kernel).grays());
+    // Not on a panel that shows grays at once.
+    let (mut kernel, _) = comes_up_in_grays(PixelFormat::Gray4, false, on);
+    render(&mut kernel);
+    assert!(kernel.tick(Instant(100)).wake_at().is_none());
+    // Not on a book page: its smooth text is its own setting.
+    let (mut kernel, _) = comes_up_in_grays(PixelFormat::Mono1, false, on);
+    render(&mut kernel);
+    kernel.tick(Instant(100));
+    kernel.open_slot(Instant(200), slots::READER, paperpaw_sdk::Params::new());
+    render(&mut kernel);
+    let effects = kernel.tick(Instant(300));
+    assert!(effects.wake_at().is_none(), "{:?}", effects.wake_at());
+    let effects = kernel.tick(Instant(300 + GRAY_REST_MS));
+    assert!(!effects.grays());
+}

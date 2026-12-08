@@ -284,7 +284,7 @@ pub(super) fn register_look_settings(r: &mut Staging) -> Result<(), RegisterErro
 
 /// Buttons, the panel's refresh, sleep, rotation, notices and long
 /// presses.
-static DEVICE: [SettingSpec; 19] = [
+static DEVICE: [SettingSpec; 20] = [
     SettingSpec::choice(
         settings::KEYMAP_PRESET.static_str(),
         "core.setting.keymap-preset",
@@ -344,6 +344,13 @@ static DEVICE: [SettingSpec; 19] = [
         groups::READING_DISPLAY,
     )
     .description("core.setting.pictures-in-grays.help"),
+    SettingSpec::switch(
+        crate::gray_later::UI_TEXT_IN_GRAYS,
+        "core.setting.ui-text-in-grays",
+        false,
+        groups::DISPLAY,
+    )
+    .description("core.setting.ui-text-in-grays.help"),
     SettingSpec::number(
         settings::SLEEP_AFTER.static_str(),
         "core.setting.sleep-after",
@@ -468,6 +475,10 @@ pub(super) fn register_device_settings(r: &mut Staging) -> Result<(), RegisterEr
     r.set_menu_need(settings::BUTTON_HINTS, paperpaw_sdk::MenuNeed::ButtonRow)?;
     r.set_menu_need(
         settings::PICTURES_IN_GRAYS,
+        paperpaw_sdk::MenuNeed::BlackAndWhite,
+    )?;
+    r.set_menu_need(
+        Id::new_static(crate::gray_later::UI_TEXT_IN_GRAYS),
         paperpaw_sdk::MenuNeed::BlackAndWhite,
     )?;
     let touch = [

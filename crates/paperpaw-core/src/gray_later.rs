@@ -31,6 +31,12 @@ pub const GRAY_REST_PAGE_MS: u64 = 5_000;
 /// Where the pass is due but a frame waits: when the kernel is called again.
 const RETRY_MS: u64 = 250;
 
+/// Whether the interface's text (menus, lists, Home; not a book page, whose
+/// smooth text is its own setting) gets its gray edges after a rest too, on a
+/// panel of black and white: every screen drawn whole is then shown in grays
+/// once the device has rested, as a screen with pictures is.
+pub(crate) const UI_TEXT_IN_GRAYS: &str = "core.ui-text-in-grays";
+
 /// Where a screen's gray pass stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub(crate) enum Phase {
@@ -112,10 +118,11 @@ impl Kernel {
         let big_whole = rule.whole && rule.big;
         let eligible = rule.pictures
             && self.shared.device.display.format.gray_levels() == Some(2)
-            && self
+            && (self
                 .shared
                 .settings
-                .bool(paperpaw_sdk::builtin::settings::PICTURES_IN_GRAYS.as_str());
+                .bool(paperpaw_sdk::builtin::settings::PICTURES_IN_GRAYS.as_str())
+                || self.gray_text());
         if rule.again {
             // The whole screen after grays, in black and white: its pictures
             // are dithered again, so their grays are due again after the next
@@ -158,6 +165,12 @@ impl Kernel {
             return (true, Frame::Whole);
         }
         (false, Frame::Later)
+    }
+
+    /// Whether the screen on top gets the gray pass for its text alone
+    /// ([`UI_TEXT_IN_GRAYS`]): not a book page.
+    fn gray_text(&self) -> bool {
+        !self.gray_reading() && self.shared.settings.bool(UI_TEXT_IN_GRAYS)
     }
 
     /// Whether the screen on top is a book page (the reader's slot).
@@ -281,8 +294,10 @@ impl Kernel {
         }
         if self.frame.gray_later.phase == Phase::Asked {
             // A page whose pictures come in the frame after it (a follow-up)
-            // is counted in that one.
-            self.frame.gray_later.phase = if enough {
+            // is counted in that one. Where the interface's text gets its
+            // grays, a whole screen has enough without pictures (a part, as
+            // the clock above, does not ask for them again).
+            self.frame.gray_later.phase = if enough || self.gray_text() {
                 Phase::Pictured
             } else if self.frame.followup.is_some() {
                 Phase::Asked
