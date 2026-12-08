@@ -666,6 +666,8 @@ fn grays_without_their_waveforms_are_black_and_white() {
         (Chip::Uc8179, Frame::InController),
     ] {
         let (mut d, c) = display_of(chip, frame);
+        // A UC8279 panel of the version with no gray waveforms.
+        d.set_panel_version(Some(UC8279_NO_GRAYS));
         let band = gray_band();
         d.write_gray_rows(0, gray_view(&band)).unwrap();
         d.refresh_gray().unwrap();
@@ -902,4 +904,176 @@ fn a_wait_with_work_has_nothing_to_do_where_the_controller_is_ready() {
     d.wait_with(|| rounds += 1).unwrap();
     // The simulated busy pin reads ready at once.
     assert_eq!(rounds, 0);
+}
+
+/// The bit of the upright screen's pixel `(x, 0)` in a UC8279's memory as
+/// sent: after the 120 lines the panel does not show, its line `479 - x`.
+fn bit_8279(memory: &[u8], x: usize) -> u8 {
+    memory[(120 + 479 - x) * LINE] >> 7
+}
+
+/// A UC8279 with a frame, its panel of `version`, after a gray page.
+fn uc8279_grays(version: Option<u8>) -> (Simulated, Rc<RefCell<Controller>>) {
+    let (mut d, c) = display_of(Chip::Uc8279, Frame::Kept);
+    d.set_panel_version(version);
+    let band = gray_band();
+    d.write_gray_rows(0, gray_view(&band)).unwrap();
+    d.refresh_gray().unwrap();
+    (d, c)
+}
+
+#[test]
+fn a_uc8279_takes_the_levels_whole_in_both_memories() {
+    let (_, c) = uc8279_grays(Some(0x41));
+    let c = c.borrow();
+    let [shown, (old, new)] = &c.refreshed[..] else {
+        panic!("two refreshes: {}", c.refreshed.len());
+    };
+    // First the frame in black and white: only white white.
+    let levels = 0..4;
+    assert_eq!(
+        levels
+            .clone()
+            .map(|x| bit_8279(&shown.1, x))
+            .collect::<Vec<_>>(),
+        [0, 0, 0, 1]
+    );
+    // Then black 11, dark gray 01, light gray 10, white 00.
+    assert_eq!(
+        levels.clone().map(|x| bit_8279(old, x)).collect::<Vec<_>>(),
+        [1, 0, 1, 0]
+    );
+    assert_eq!(
+        levels.map(|x| bit_8279(new, x)).collect::<Vec<_>>(),
+        [1, 1, 0, 0]
+    );
+    // The waveforms of the version's set, 49 bytes, from the registers,
+    // set again after the power came on, at the gray data interval.
+    let vcom = c.last(0x20).unwrap();
+    assert_eq!(vcom.len(), 49);
+    assert_eq!(&vcom[..14], &UC8279_GRAY_68[0][1..]);
+    assert!(vcom[14..].iter().all(|&b| b == 0));
+    let order = c.since(0x20);
+    // The power is on still (from the refresh before): no POWER_ON.
+    let after_luts = &order[order.iter().position(|&o| o == 0x24).unwrap() + 1..];
+    assert_eq!(
+        after_luts,
+        [
+            cmd::VCOM_DATA_INTERVAL,
+            cmd::PANEL_SETTING,
+            cmd::REFRESH,
+            cmd::OLD,
+            cmd::NEW
+        ]
+    );
+    assert_eq!(c.last(cmd::VCOM_DATA_INTERVAL), Some(&[0x97][..]));
+    assert_eq!(c.last(cmd::PANEL_SETTING), Some(&[0x37, 0x4D][..]));
+    // After: both memories the frame in black and white.
+    assert_eq!(c.old, c.new);
+    assert_eq!(c.new, shown.1);
+}
+
+#[test]
+fn a_uc8279_takes_the_gray_waveforms_of_its_panel() {
+    for (version, set) in [
+        (Some(0x02), &UC8279_GRAY_02),
+        (Some(0x03), &UC8279_GRAY_02),
+        (Some(0x68), &UC8279_GRAY_68),
+        (Some(0x42), &UC8279_GRAY_68),
+        (None, &UC8279_GRAY_68),
+    ] {
+        let (_, c) = uc8279_grays(version);
+        let c = c.borrow();
+        for row in set {
+            assert_eq!(&c.last(row[0]).unwrap()[..14], &row[1..], "{version:?}");
+        }
+    }
+}
+
+#[test]
+fn a_uc8279_shows_a_picture_and_a_cleaning_screen_in_four_true_tones() {
+    // A picture: the whole screen light gray.
+    let (mut d, c) = display_of(Chip::Uc8279, Frame::Kept);
+    let picture = vec![0xAA; usize::from(WIDTH / 4) * usize::from(HEIGHT)];
+    let view = FrameView::new(
+        WIDTH,
+        HEIGHT,
+        PixelFormat::Gray2,
+        usize::from(WIDTH / 4),
+        &picture,
+    );
+    d.write_gray_rows(0, view).unwrap();
+    d.refresh_gray().unwrap();
+    // A cleaning screen with a few grays.
+    let (mut clean, cc) = display_of(Chip::Uc8279, Frame::Kept);
+    let band = gray_band();
+    clean.write_gray_rows(0, gray_view(&band)).unwrap();
+    clean.refresh_gray_clean().unwrap();
+    for c in [c, cc] {
+        let c = c.borrow();
+        for (register, bytes) in &UC8279_GRAY_QUALITY {
+            let sent = c.last(*register).unwrap();
+            assert_eq!(sent.len(), 49);
+            assert_eq!(&sent[..bytes.len()], bytes);
+        }
+    }
+}
+
+#[test]
+fn a_uc8279_after_grays_turns_fast_and_does_not_flash() {
+    let (mut d, c) = uc8279_grays(None);
+    // The next page in black and white: fast, every pixel from its
+    // opposite (*old* the frame inverted), not a half refresh.
+    let band = band_with(5, 3);
+    d.write_rows(0, view(&band, 8), Planes::BOTH).unwrap();
+    d.refresh(Refresh::Fast, false).unwrap();
+    {
+        let c = c.borrow();
+        assert_eq!(c.temperatures, [0x1E, 0x5A]);
+        let (old, new) = c.refreshed.last().unwrap();
+        let shown = 120 * LINE..;
+        assert!(
+            old[shown.clone()]
+                .iter()
+                .zip(&new[shown])
+                .all(|(o, n)| *o == !n)
+        );
+    }
+    // Then plain fast refreshes.
+    d.refresh(Refresh::Fast, false).unwrap();
+    {
+        let c = c.borrow();
+        let (old, new) = c.refreshed.last().unwrap();
+        assert_eq!(old, new);
+    }
+    // A gray page after grays: the waveform that does not flash first
+    // (42 bytes, the fast temperature, in a window), then the grays.
+    d.write_gray_rows(0, gray_view(&gray_band())).unwrap();
+    c.borrow_mut().temperatures.clear();
+    let refreshes = c.borrow().refreshed.len();
+    d.refresh_gray().unwrap();
+    let c = c.borrow();
+    assert_eq!(c.refreshed.len(), refreshes + 2);
+    assert_eq!(c.temperatures, [0x5A]);
+    let settle = c
+        .log
+        .iter()
+        .filter(|(command, _)| *command == 0x21)
+        .rev()
+        .nth(1)
+        .unwrap();
+    assert_eq!(settle.1.len(), 42);
+    assert_eq!(&settle.1[..14], &UC8279_SETTLE[1][1..]);
+}
+
+#[test]
+fn the_probe_tells_the_panel_version_of_a_uc8279_only() {
+    use crate::probe::Probe;
+    let probe = |third| Probe {
+        busy_high: true,
+        flg: 0x03,
+        rev: [0x01, 0x02, third, 0x04, 0x05],
+    };
+    assert_eq!(probe(0x41).panel_version(), Some(0x41));
+    assert_eq!(probe(0x40).panel_version(), None);
 }

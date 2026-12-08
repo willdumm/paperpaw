@@ -41,8 +41,23 @@
 //! white, takes 11 too. The next refresh after them drives every pixel
 //! back to black or white, as a half refresh if a fast one was asked (the
 //! SDK's waveforms for a fast one leave the grays a little light). The
-//! first step needs the frame kept, the UC8279 waveforms of its own that
-//! are not known yet: otherwise grays are shown in black and white.
+//! first step needs the frame kept: otherwise grays are shown in black and
+//! white.
+//!
+//! A UC8279 with its frame kept shows them as the FreeInk SDK's
+//! `Uc8279X4Driver` does (MIT; CrossPoint's, which shows grays on the X4
+//! Classic). The two memories take the level whole, not a change: *old*
+//! set for black and light gray, *new* for black and dark gray (the
+//! SDK's planes, sent inverted). Waveforms of 49 bytes then run from the
+//! registers (`PSR` 0x37, set again after the power comes on), picked by
+//! the panel's waveform version (the third byte of its revision,
+//! [`Display::set_panel_version`]): one set for 0x02 and 0x03, another
+//! for the rest; a panel of version 0x67 has none and shows no grays. A
+//! picture (more than a quarter of it gray) or a screen that cleans takes
+//! a slower set with four true tones. Before them, a page after grays
+//! comes from the page shown by the stock firmware's waveform that does
+//! not flash; after them, the next fast refresh drives every pixel once,
+//! still fast.
 
 use alloc::vec;
 use alloc::vec::Vec;
@@ -194,8 +209,18 @@ struct Sequences {
     lines_back: bool,
     /// A fast refresh needs a window: without one, nothing develops.
     fast_in_window: bool,
-    /// Waveforms for four grays from black and white.
-    gray: Option<&'static [[u8; 13]; 5]>,
+    /// How four grays are shown, if they are.
+    gray: Option<Gray>,
+}
+
+/// How a controller shows four grays.
+#[derive(Debug, Clone, Copy)]
+enum Gray {
+    /// Lightened from black and white by these waveforms (the UC8179).
+    Lighten(&'static [[u8; 13]; 5]),
+    /// The level whole in both memories, waveforms by the panel's version
+    /// (the UC8279).
+    Absolute,
 }
 
 const UC8179: Sequences = Sequences {
@@ -211,7 +236,7 @@ const UC8179: Sequences = Sequences {
     first_line: 0,
     lines_back: false,
     fast_in_window: false,
-    gray: Some(&GRAY_LUTS),
+    gray: Some(Gray::Lighten(&GRAY_LUTS)),
 };
 
 const UC8279: Sequences = Sequences {
@@ -227,7 +252,7 @@ const UC8279: Sequences = Sequences {
     first_line: ADDRESSED_LINES - PANEL_HEIGHT,
     lines_back: true,
     fast_in_window: true,
-    gray: None,
+    gray: Some(Gray::Absolute),
 };
 
 /// Bytes of a waveform register; the tables below give the first 12, the
@@ -254,6 +279,134 @@ const GRAY_LUTS: [[u8; 13]; 5] = [
         0x24, 0x00, 0x02, 0x02, 0x01, 0x01, 0x01, 0, 0, 0, 0, 0, 0x01,
     ],
 ];
+
+/// Bytes of a UC8279 gray waveform register.
+const UC8279_LUT_LEN: usize = 49;
+
+/// A UC8279's waveforms for four grays: registers 0x20 to 0x24 (VCOM,
+/// then by the codes in *old* and *new*: 11, 10, 01, 00 as sent), the
+/// first bytes of each, the rest 0. From the FreeInk SDK's
+/// `Uc8279X4Driver` (MIT), `kXtfAa02` for panels of version 0x02 and
+/// 0x03, `kXtfAa68` for the others, as the stock firmware keys them.
+const UC8279_GRAY_02: [[u8; 15]; 5] = [
+    [
+        0x20, 0x01, 0x02, 0x02, 0x01, 0x01, 0x01, 0x01, 0, 0, 0, 0, 0, 0x01, 0x01,
+    ],
+    [
+        0x21, 0x01, 0x02, 0x02, 0x41, 0x01, 0x01, 0x01, 0, 0, 0, 0, 0, 0x01, 0x01,
+    ],
+    [
+        0x22, 0x01, 0x02, 0x82, 0x01, 0x01, 0x01, 0x01, 0, 0, 0, 0, 0, 0x01, 0x01,
+    ],
+    [
+        0x23, 0x01, 0x02, 0x82, 0x01, 0x01, 0x01, 0x01, 0, 0, 0, 0, 0, 0x01, 0x01,
+    ],
+    [
+        0x24, 0x01, 0x02, 0x02, 0x81, 0x01, 0x01, 0x01, 0, 0, 0, 0, 0, 0x01, 0x01,
+    ],
+];
+const UC8279_GRAY_68: [[u8; 15]; 5] = [
+    [
+        0x20, 0x01, 0x02, 0x03, 0x01, 0x01, 0x01, 0x01, 0, 0, 0, 0, 0, 0x01, 0x01,
+    ],
+    [
+        0x21, 0x01, 0x02, 0x03, 0x41, 0x01, 0x01, 0x01, 0, 0, 0, 0, 0, 0x01, 0x01,
+    ],
+    [
+        0x22, 0x01, 0x02, 0x83, 0x01, 0x01, 0x01, 0x01, 0, 0, 0, 0, 0, 0x01, 0x01,
+    ],
+    [
+        0x23, 0x01, 0x02, 0x83, 0x01, 0x01, 0x01, 0x01, 0, 0, 0, 0, 0, 0x01, 0x01,
+    ],
+    [
+        0x24, 0x01, 0x02, 0x03, 0x81, 0x01, 0x01, 0x01, 0, 0, 0, 0, 0, 0x01, 0x01,
+    ],
+];
+
+/// A UC8279's waveforms for four true tones, for pictures: the FreeInk
+/// SDK's `kQualityBank` (MIT), the X3's four-gray waveform run at 60 %
+/// of its time, its charge balanced again and its tables made as long as
+/// each other (`makeQualityBank`, computed at its build; these bytes as
+/// it computes them). Each with its register: 0x22 and 0x23 exchanged,
+/// as the SDK found this panel needs ("hardware-validated on an X4C").
+const UC8279_GRAY_QUALITY: [(u8, [u8; 35]); 5] = [
+    (
+        0x20,
+        [
+            0x01, 0x0A, 0x04, 0x01, 0x02, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01,
+            0x01, 0x0C, 0x02, 0x01, 0x02, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x04, 0x01, 0x01,
+            0x01, 0x02, 0x00, 0x00, 0x00, 0x01, 0x01,
+        ],
+    ),
+    (
+        0x21,
+        [
+            0x01, 0x8A, 0x84, 0x01, 0x02, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01,
+            0x01, 0x4D, 0x82, 0x01, 0x82, 0x01, 0x01, 0x01, 0x81, 0x41, 0x41, 0x44, 0x01, 0x01,
+            0x01, 0x01, 0x00, 0x00, 0x00, 0x01, 0x01,
+        ],
+    ),
+    (
+        0x23,
+        [
+            0x01, 0x8A, 0x04, 0x81, 0x82, 0x01, 0x01, 0x01, 0x01, 0x41, 0x41, 0x41, 0x01, 0x01,
+            0x01, 0x4D, 0x82, 0x41, 0x82, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x04, 0x01, 0x01,
+            0x01, 0x01, 0x00, 0x00, 0x00, 0x01, 0x01,
+        ],
+    ),
+    (
+        0x22,
+        [
+            0x01, 0x8A, 0x04, 0x81, 0x82, 0x01, 0x01, 0x01, 0x81, 0x41, 0x41, 0x41, 0x01, 0x01,
+            0x01, 0x4D, 0x82, 0x01, 0x02, 0x01, 0x01, 0x01, 0x01, 0x01, 0x01, 0x04, 0x01, 0x01,
+            0x01, 0x01, 0x00, 0x00, 0x00, 0x01, 0x01,
+        ],
+    ),
+    (
+        0x24,
+        [
+            0x01, 0x0A, 0x04, 0x81, 0x82, 0x01, 0x01, 0x01, 0x81, 0x01, 0x41, 0x41, 0x01, 0x01,
+            0x01, 0x4E, 0x82, 0x81, 0x82, 0x01, 0x01, 0x01, 0x81, 0x81, 0x81, 0x84, 0x01, 0x01,
+            0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+        ],
+    ),
+];
+
+/// The UC8279's waveform from the page shown to the next without a flash
+/// (the stock firmware's `UC8279_aa_prebw_mid`, as the FreeInk SDK has
+/// it): registers 0x20 to 0x24, the first bytes of each, the rest of the
+/// 42 bytes 0.
+const UC8279_SETTLE: [[u8; 15]; 5] = [
+    [
+        0x20, 0x01, 0x06, 0x01, 0x06, 0x06, 0x01, 0x01, 0x01, 0x02, 0x04, 0x00, 0x00, 0x01, 0x01,
+    ],
+    [
+        0x21, 0x01, 0x06, 0x81, 0x06, 0x06, 0x01, 0x01, 0x01, 0x02, 0x04, 0x00, 0x00, 0x01, 0x01,
+    ],
+    [
+        0x22, 0x01, 0x86, 0x81, 0x86, 0x86, 0x01, 0x01, 0x01, 0x82, 0x84, 0x00, 0x00, 0x01, 0x01,
+    ],
+    [
+        0x23, 0x01, 0x46, 0x41, 0x46, 0x46, 0x01, 0x01, 0x01, 0x42, 0x44, 0x00, 0x00, 0x01, 0x01,
+    ],
+    [
+        0x24, 0x01, 0x06, 0x01, 0x06, 0x06, 0x01, 0x01, 0x01, 0x02, 0x44, 0x00, 0x00, 0x01, 0x01,
+    ],
+];
+
+/// The panel version with no gray waveforms (the stock firmware has none
+/// for it).
+const UC8279_NO_GRAYS: u8 = 0x67;
+
+/// The share of the screen's pixels, in percent, above which a gray pass
+/// is a picture and takes [`UC8279_GRAY_QUALITY`] (the SDK's
+/// `FREEINK_UC8279X4_QUALITY_COVERAGE_PCT`).
+const PICTURE_PERCENT: usize = 25;
+
+/// The UC8279's border and data interval for its gray waveforms: the same
+/// on every gray refresh (the stock firmware's; 0xD7 there grays the
+/// background).
+const UC8279_GRAY_INTERVAL: u8 = 0x97;
 
 /// A picture of the panel as [`Display`] keeps it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -336,6 +489,11 @@ pub struct Display<SPI, DC, RST, BUSY, D> {
     new: Vec<u8>,
     /// The panel shows grays: the next fast refresh drives them away.
     gray_shown: bool,
+    /// Grays were shown since [`Display::init`]: on a UC8279 the next
+    /// gray page comes without a flash.
+    gray_once: bool,
+    /// The panel's waveform version (a UC8279's), if known.
+    panel_version: Option<u8>,
     /// The controller's *old* memory holds the frame shown, for a fast
     /// refresh to compare with.
     old_valid: bool,
@@ -390,6 +548,8 @@ where
             old: Vec::new(),
             new: Vec::new(),
             gray_shown: false,
+            gray_once: false,
+            panel_version: None,
             old_valid: false,
             synced: false,
             dirty: None,
@@ -443,6 +603,13 @@ where
 
     pub fn chip(&self) -> Chip {
         self.chip
+    }
+
+    /// The panel's waveform version, the third byte of the revision it
+    /// answered ([`Probe::rev`](crate::probe::Probe::rev)): which gray
+    /// waveforms a UC8279 takes, and whether it has any.
+    pub fn set_panel_version(&mut self, version: Option<u8>) {
+        self.panel_version = version;
     }
 
     fn sequences(&self) -> &'static Sequences {
@@ -521,6 +688,7 @@ where
         self.synced = false;
         self.dirty = None;
         self.gray_shown = false;
+        self.gray_once = false;
         self.powered = false;
         self.pending = None;
         Ok(())
@@ -654,6 +822,7 @@ where
         }
         // The frame changes unseen: the controller gets it whole.
         self.synced = false;
+        let absolute = matches!(self.sequences().gray, Some(Gray::Absolute));
         let height = rows.height.min(screen_height - top);
         for y in 0..height {
             for x in 0..width {
@@ -662,17 +831,30 @@ where
                 let level = (byte >> (6 - 2 * (x % 4))) & 0b11;
                 let place = self.place(x, top + y);
                 put(&mut self.frame, place, level == 3);
-                put(&mut self.old, place, level != 0);
-                put(&mut self.new, place, level & 1 != 0);
+                let (old, new) = if absolute {
+                    // As sent: black 11, dark gray 01, light gray 10,
+                    // white 00.
+                    (level == 0 || level == 2, level < 2)
+                } else {
+                    (level != 0, level & 1 != 0)
+                };
+                put(&mut self.old, place, old);
+                put(&mut self.new, place, new);
             }
         }
         Ok(())
     }
 
     /// Whether four grays can be shown: with the frame kept and the
-    /// controller's waveforms for them known.
+    /// controller's waveforms for them known (a UC8279's panel has them
+    /// but for version 0x67).
     fn grays(&self) -> bool {
-        self.kept() && self.sequences().gray.is_some()
+        self.kept()
+            && match self.sequences().gray {
+                Some(Gray::Lighten(_)) => true,
+                Some(Gray::Absolute) => self.panel_version != Some(UC8279_NO_GRAYS),
+                None => false,
+            }
     }
 
     /// Shows what [`Display::write_gray_rows`] wrote: the frame in black
@@ -695,12 +877,16 @@ where
     /// `first`, with the panel's own waveform (not an experiment's, which
     /// leaves ghosts that the grays would be put over).
     fn gray_from(&mut self, first: Refresh) -> Result<(), Error> {
-        let Some(luts) = self.sequences().gray.filter(|_| self.grays()) else {
+        let Some(gray) = self.sequences().gray.filter(|_| self.grays()) else {
             return self.refresh(Refresh::Half, false);
         };
         if self.old.is_empty() {
             return self.refresh(Refresh::Half, false);
         }
+        let luts = match gray {
+            Gray::Lighten(luts) => luts,
+            Gray::Absolute => return self.gray_absolute(first),
+        };
         let experiment = self.experiment.take();
         let first = self.refresh(first, false);
         self.experiment = experiment;
@@ -726,6 +912,113 @@ where
         self.synced = true;
         self.dirty = None;
         self.gray_shown = true;
+        self.gray_once = true;
+        Ok(())
+    }
+
+    /// A UC8279's grays (see the module documentation): the frame in
+    /// black and white first, by `first`, or after grays by the waveform
+    /// that does not flash; then the levels whole into both memories and
+    /// the gray waveforms; then the frame into both again.
+    fn gray_absolute(&mut self, first: Refresh) -> Result<(), Error> {
+        if first == Refresh::Fast && self.gray_once && self.old_valid {
+            self.settle()?;
+        } else {
+            self.refresh(first, false)?;
+        }
+        let picture = first != Refresh::Fast || self.picture();
+        self.send(cmd::OLD, Plane::Old, false)?;
+        self.send(cmd::NEW, Plane::New, false)?;
+        self.command(cmd::PANEL_SETTING, &UC8279.panel)?;
+        let mut lut = [0u8; UC8279_LUT_LEN];
+        if picture {
+            for (register, bytes) in &UC8279_GRAY_QUALITY {
+                lut.fill(0);
+                lut[..bytes.len()].copy_from_slice(bytes);
+                self.command(*register, &lut)?;
+            }
+        } else {
+            let luts = match self.panel_version {
+                Some(0x02 | 0x03) => &UC8279_GRAY_02,
+                _ => &UC8279_GRAY_68,
+            };
+            self.load_luts_long(luts, &mut lut)?;
+        }
+        self.command(cmd::VCOM_DATA_INTERVAL, &[UC8279_GRAY_INTERVAL])?;
+        self.power_on()?;
+        // Set again: before the power came on it does not hold.
+        self.command(cmd::PANEL_SETTING, &UC8279.panel)?;
+        self.command(cmd::REFRESH, &[])?;
+        if let Err(e) = self.wait_ready() {
+            self.old_valid = false;
+            return Err(e);
+        }
+        self.send(cmd::OLD, Plane::Frame, false)?;
+        self.send(cmd::NEW, Plane::Frame, false)?;
+        self.old_valid = true;
+        self.synced = true;
+        self.dirty = None;
+        self.gray_shown = true;
+        self.gray_once = true;
+        Ok(())
+    }
+
+    /// Whether the grays written make a picture: more than
+    /// [`PICTURE_PERCENT`] of the pixels gray (one of the codes set, not
+    /// both).
+    fn picture(&self) -> bool {
+        let gray: usize = self
+            .old
+            .iter()
+            .zip(&self.new)
+            .map(|(old, new)| (old ^ new).count_ones() as usize)
+            .sum();
+        gray * 100 > self.old.len() * 8 * PICTURE_PERCENT
+    }
+
+    /// Loads waveforms of up to 14 bytes into registers of `lut`'s length
+    /// (the rest 0).
+    fn load_luts_long(&mut self, luts: &[[u8; 15]; 5], lut: &mut [u8]) -> Result<(), Error> {
+        for row in luts {
+            lut.fill(0);
+            lut[..14].copy_from_slice(&row[1..]);
+            self.command(row[0], lut)?;
+        }
+        Ok(())
+    }
+
+    /// On a UC8279 after grays: shows the frame kept from the page shown
+    /// (in *old*) with the stock firmware's waveform that does not flash,
+    /// over the lines the panel shows; then the frame into *old*.
+    fn settle(&mut self) -> Result<(), Error> {
+        self.wait()?;
+        self.send(cmd::NEW, Plane::Frame, false)?;
+        let s = &UC8279;
+        self.command(cmd::PARTIAL_IN, &[])?;
+        let window = partial_window(0, PANEL_WIDTH, s.first_line, PANEL_HEIGHT);
+        self.command(cmd::PARTIAL_WINDOW, &window)?;
+        self.wait_ready()?;
+        self.command(cmd::PANEL_SETTING, &s.panel)?;
+        self.command(cmd::POWER_OFF_SEQUENCE, &[0x20])?;
+        self.command(cmd::GATE_SCAN, &[0x02])?;
+        self.command(cmd::VCOM_DATA_INTERVAL, s.interval_fast)?;
+        self.command(cmd::CASCADE, &[0x02])?;
+        self.command(cmd::TEMPERATURE, &[0x5A])?;
+        let mut lut = [0u8; LUT_LEN];
+        self.load_luts_long(&UC8279_SETTLE, &mut lut)?;
+        self.power_on()?;
+        self.command(cmd::REFRESH, &[])?;
+        let done = self.wait_ready();
+        self.command(cmd::PARTIAL_OUT, &[])?;
+        if let Err(e) = done {
+            self.old_valid = false;
+            return Err(e);
+        }
+        self.send(cmd::OLD, Plane::Frame, false)?;
+        self.old_valid = true;
+        self.synced = true;
+        self.dirty = None;
+        self.gray_shown = false;
         Ok(())
     }
 
@@ -740,10 +1033,18 @@ where
     pub fn start_refresh(&mut self, refresh: Refresh, power_off: bool) -> Result<(), Error> {
         self.wait()?;
         let s = self.sequences();
+        let kept = self.kept();
         // A fast refresh compares with the frame shown: without it, every
-        // pixel is driven; after grays, as a half refresh.
-        let fast = refresh == Refresh::Fast && self.old_valid && !self.gray_shown;
-        let refresh = if refresh == Refresh::Fast && self.gray_shown {
+        // pixel is driven; after grays, as a half refresh, but on a UC8279
+        // (as its stock firmware) fast from the frame inverted, which
+        // drives every pixel too.
+        let redrive = refresh == Refresh::Fast
+            && self.gray_shown
+            && self.old_valid
+            && kept
+            && self.chip == Chip::Uc8279;
+        let fast = refresh == Refresh::Fast && self.old_valid && (!self.gray_shown || redrive);
+        let refresh = if refresh == Refresh::Fast && self.gray_shown && !redrive {
             Refresh::Half
         } else {
             refresh
@@ -753,7 +1054,6 @@ where
         // shown inverted for a half refresh (every pixel changes), white
         // for a full one. Without, the bands are there; the frame shown
         // is made white for a full refresh.
-        let kept = self.kept();
         let dirty = self.dirty.take();
         let synced = core::mem::replace(&mut self.synced, false);
         // Only what changed goes over, where both memories hold the
@@ -768,6 +1068,7 @@ where
             None => {}
         }
         match refresh {
+            _ if redrive => self.send(cmd::OLD, Plane::Frame, true)?,
             _ if fast => {}
             Refresh::Half if kept => self.send(cmd::OLD, Plane::Frame, true)?,
             Refresh::Half => {}

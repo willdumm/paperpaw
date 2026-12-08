@@ -76,6 +76,11 @@ pub fn ask<'d>(
         busy: Input::new(busy, InputConfig::default()),
     };
     let probe = probe::probe(&mut lines, &mut delay, reset_ms);
+    // The revision's third byte picks a UC8279's gray waveforms.
+    log::info!(
+        "display: the panel answers {probe:?}, waveform version {:?}",
+        probe.panel_version()
+    );
     // What a UC8179's OTP holds, read while the lines are still ours. Not
     // on the Picco: its "SSD2677" answers as an UltraChip does, and is none.
     #[cfg(all(feature = "x4-pro", not(feature = "picco")))]

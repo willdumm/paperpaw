@@ -134,6 +134,13 @@ impl Probe {
         (!self.busy_high && silent).then_some(Controller::Ssd1677)
     }
 
+    /// The panel's waveform version (`LUT_VER`, the revision's third
+    /// byte), where the answers name a UC8279: which gray waveforms it
+    /// takes (see [`uc8179`](crate::uc8179)).
+    pub fn panel_version(&self) -> Option<u8> {
+        (self.controller() == Some(Controller::Uc8279)).then_some(self.rev[2])
+    }
+
     /// On an X3: whether it has the newer UC8279d (the revision's third
     /// byte 0x66, as the FreeInk SDK's `XteinkDetect` reads it).
     pub fn x3_uc8279d(&self) -> bool {

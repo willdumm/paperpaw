@@ -155,6 +155,16 @@ where
         }
     }
 
+    /// The panel's waveform version as it answered (the third byte of its
+    /// revision, [`Probe::rev`](crate::probe::Probe::rev)), for an
+    /// UltraChip whose grays depend on it (the UC8279's); `None` where it
+    /// did not answer.
+    pub fn set_panel_version(&mut self, version: Option<u8>) {
+        if let Panel::UltraChip(display) = self {
+            display.set_panel_version(version);
+        }
+    }
+
     /// A UC8279d (the newer X3's) that has not ended a refresh since it was
     /// set up: its first is still to come, or it failed.
     pub fn uc8279d_unshown(&self) -> bool {

@@ -237,7 +237,7 @@ impl Board {
         .with_sck(p.GPIO12)
         .with_mosi(p.GPIO11);
         let select = Output::new(p.GPIO13, Level::High, OutputConfig::default());
-        let panel = Panel::new(
+        let mut panel = Panel::new(
             Device::X4Classic,
             controller,
             ExclusiveDevice::new(spi, select, delay).expect("display SPI"),
@@ -246,6 +246,8 @@ impl Board {
             Input::new(p.GPIO18, InputConfig::default()),
             delay,
         );
+        // Which gray waveforms a UC8279 panel takes, as it answered.
+        panel.set_panel_version(display.panel_version());
 
         let mut i2c = I2c::new(
             p.I2C0,

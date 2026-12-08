@@ -122,8 +122,11 @@ UltraChip drivers into their X4 firmware too.
   Pro: its panel setting (set again after the power comes on, which
   resets it), a one-byte border setting, its frame rate, the panel on the
   last 480 of its 600 lines in order, a fast refresh only within a
-  window. Its gray waveforms are not public: on a UC8279, grays are shown
-  in black and white for now.
+  window. Its grays, with the frame kept, follow the FreeInk SDK's
+  `Uc8279X4Driver` (the stock firmware's): the level whole in both
+  memories, waveforms by the panel's version from the probe (none for
+  0x67, which shows them in black and white), a slower set for pictures,
+  and no flash between gray pages.
 - **Without the memory for a frame** (an X4 with an UltraChip), the
   UltraChip driver writes the bands into the controller's two frames as
   the SSD1677's does, each through a window of its memory (`PTL`, as
