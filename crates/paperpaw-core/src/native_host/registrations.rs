@@ -281,6 +281,12 @@ pub use wire::{
     ServiceSockRead, ServiceSockRef, ServiceSockSend, ServiceSockStarted, ServiceSockTls,
     ServiceWorkKey, ServiceWorkRow, ServiceWorkSpec,
 };
+// The general primitives (`crypto.md`): the `core.crypto` rows 1184-1187.
+pub use wire::{
+    SERVICE_CRY_AES_TAG, SERVICE_CRY_BYTES_TAG, SERVICE_CRY_RSA_PRIVATE_TAG,
+    SERVICE_CRY_RSA_PUBLIC_TAG, ServiceCryAes, ServiceCryBytes, ServiceCryRsaPrivate,
+    ServiceCryRsaPublic,
+};
 // Single-record and streaming decoders for plugin-side readers (lock format 8).
 pub use wire::{RECORD_CARRY_MAX_BYTES, RecordStream, record_decode_prefix, records_decode_single};
 // The host's decoders (lock format 10, #985): only records a plugin sends. The

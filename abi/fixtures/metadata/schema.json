@@ -1977,6 +1977,13 @@
         "min_table_bytes": 0,
         "semantic_revision": 0,
         "since": 1
+      },
+      {
+        "key": "core.crypto",
+        "major": 1,
+        "min_table_bytes": 0,
+        "semantic_revision": 0,
+        "since": 1
       }
     ]
   },
@@ -15936,6 +15943,129 @@
       ],
       "id": 1598,
       "name": "command.show_again",
+      "since": 1
+    },
+    {
+      "fields": [
+        {
+          "default": null,
+          "max_bytes": 0,
+          "name": "flags",
+          "optional": false,
+          "ordinal": null,
+          "since": 1,
+          "type": "u32"
+        },
+        {
+          "default": null,
+          "max_bytes": 32,
+          "name": "key",
+          "optional": false,
+          "ordinal": null,
+          "secret": true,
+          "since": 1,
+          "type": "bytes"
+        },
+        {
+          "default": null,
+          "max_bytes": 16,
+          "name": "iv",
+          "optional": false,
+          "ordinal": null,
+          "since": 1,
+          "type": "bytes"
+        },
+        {
+          "default": null,
+          "max_bytes": 3584,
+          "name": "data",
+          "optional": false,
+          "ordinal": null,
+          "secret": true,
+          "since": 1,
+          "type": "bytes"
+        }
+      ],
+      "id": 1184,
+      "name": "service.cry_aes",
+      "since": 1
+    },
+    {
+      "fields": [
+        {
+          "default": null,
+          "max_bytes": 0,
+          "name": "op",
+          "optional": false,
+          "ordinal": null,
+          "since": 1,
+          "type": "u32"
+        },
+        {
+          "default": null,
+          "max_bytes": 1600,
+          "name": "key",
+          "optional": false,
+          "ordinal": null,
+          "secret": true,
+          "since": 1,
+          "type": "bytes"
+        },
+        {
+          "default": null,
+          "max_bytes": 512,
+          "name": "data",
+          "optional": false,
+          "ordinal": null,
+          "since": 1,
+          "type": "bytes"
+        }
+      ],
+      "id": 1185,
+      "name": "service.cry_rsa_private",
+      "since": 1
+    },
+    {
+      "fields": [
+        {
+          "default": null,
+          "max_bytes": 2048,
+          "name": "key",
+          "optional": false,
+          "ordinal": null,
+          "since": 1,
+          "type": "bytes"
+        },
+        {
+          "default": null,
+          "max_bytes": 512,
+          "name": "data",
+          "optional": false,
+          "ordinal": null,
+          "secret": true,
+          "since": 1,
+          "type": "bytes"
+        }
+      ],
+      "id": 1186,
+      "name": "service.cry_rsa_public",
+      "since": 1
+    },
+    {
+      "fields": [
+        {
+          "default": null,
+          "max_bytes": 3584,
+          "name": "data",
+          "optional": false,
+          "ordinal": null,
+          "secret": true,
+          "since": 1,
+          "type": "bytes"
+        }
+      ],
+      "id": 1187,
+      "name": "service.cry_bytes",
       "since": 1
     }
   ],

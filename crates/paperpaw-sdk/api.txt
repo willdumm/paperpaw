@@ -1052,6 +1052,19 @@ pub const fn paperpaw_sdk::native::convert::Converted<'a>::text(&'a str) -> Self
 pub const paperpaw_sdk::native::convert::MARKUP_MAX: usize
 pub const paperpaw_sdk::native::convert::STAGE: &str
 pub const paperpaw_sdk::native::convert::TEXT_MAX: usize
+pub mod paperpaw_sdk::native::crypto
+pub struct paperpaw_sdk::native::crypto::Crypto
+impl paperpaw_sdk::native::crypto::Crypto
+pub fn paperpaw_sdk::native::crypto::Crypto::aes_cbc<'a>(&self, &paperpaw_sdk::native::Host<'_>, bool, &[u8], &[u8; 16], &[u8], &mut [u8], &'a mut [u8]) -> core::result::Result<&'a [u8], paperpaw_sdk::native::Error>
+pub fn paperpaw_sdk::native::crypto::Crypto::open(&paperpaw_sdk::native::Host<'_>) -> core::result::Result<Self, paperpaw_sdk::native::Error>
+pub fn paperpaw_sdk::native::crypto::Crypto::release(self, &paperpaw_sdk::native::Host<'_>) -> core::result::Result<(), paperpaw_sdk::native::Error>
+pub fn paperpaw_sdk::native::crypto::Crypto::rsa_decrypt<'a>(&self, &paperpaw_sdk::native::Host<'_>, &[u8], &[u8], &mut [u8], &'a mut [u8]) -> core::result::Result<&'a [u8], paperpaw_sdk::native::Error>
+pub fn paperpaw_sdk::native::crypto::Crypto::rsa_encrypt<'a>(&self, &paperpaw_sdk::native::Host<'_>, &[u8], &[u8], &mut [u8], &'a mut [u8]) -> core::result::Result<&'a [u8], paperpaw_sdk::native::Error>
+pub fn paperpaw_sdk::native::crypto::Crypto::rsa_sign_raw<'a>(&self, &paperpaw_sdk::native::Host<'_>, &[u8], &[u8], &mut [u8], &'a mut [u8]) -> core::result::Result<&'a [u8], paperpaw_sdk::native::Error>
+pub const paperpaw_sdk::native::crypto::AES_CHUNK_MAX: usize
+pub const paperpaw_sdk::native::crypto::BUFFER: usize
+pub const paperpaw_sdk::native::crypto::RSA_MAX: usize
+pub fn paperpaw_sdk::native::crypto::wipe(&mut [u8])
 pub mod paperpaw_sdk::native::declare
 #[non_exhaustive] pub enum paperpaw_sdk::native::declare::BookDataKind
 pub paperpaw_sdk::native::declare::BookDataKind::Cache

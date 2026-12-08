@@ -111,6 +111,9 @@ pub(crate) mod secrets_text;
 #[path = "native_host/secrets_service.rs"]
 pub(crate) mod secrets_service;
 
+#[path = "native_host/crypto_service.rs"]
+pub mod crypto_service;
+
 #[path = "native_host/host_slot.rs"]
 pub mod host_slot;
 

@@ -573,7 +573,8 @@ impl Loader {
         }
     }
 
-    /// Wires `core.secrets`: the card's file, sealed with the device key.
+    /// Wires `core.secrets`: the card's file, sealed with the device key;
+    /// and with it `core.crypto` (mbedTLS, `crate::crypto`), offered together.
     /// Before the first plugin is admitted, as the families above, so a card
     /// plugin that declares it is admitted at this start; offered to plugins
     /// only where it succeeded (`device_host::wired_secrets`). A plugin reaches
@@ -591,7 +592,10 @@ impl Loader {
             warn!("native: core.secrets not wired (no table)");
             return;
         };
-        match resources.wire(HostWiring::new().secrets(self.secrets.inputs(storage))) {
+        let wiring = HostWiring::new()
+            .secrets(self.secrets.inputs(storage))
+            .crypto(alloc::rc::Rc::new(crate::crypto::MbedCrypto));
+        match resources.wire(wiring) {
             Ok(mut wired) => {
                 if wired.secrets().is_some() {
                     crate::device_host::wired_secrets();

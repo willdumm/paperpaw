@@ -494,6 +494,8 @@ pub mod canvas;
 pub mod clock;
 pub mod commands;
 pub mod convert;
+/// General cryptographic primitives the host runs (`core.crypto`).
+pub mod crypto;
 pub mod declare;
 pub mod device;
 pub mod document;

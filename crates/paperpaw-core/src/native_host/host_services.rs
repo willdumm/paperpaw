@@ -86,6 +86,8 @@ pub(crate) struct HostServices {
     /// What makes `core.work` at its first call (#248).
     work_later: Cell<Option<super::shell_wiring::WorkInputs>>,
     secrets: OnceCell<SecretsServices>,
+    /// `core.crypto`: the shell's primitives.
+    crypto: OnceCell<Rc<dyn super::crypto_service::CryptoHost>>,
     /// The library's move job and its card side, made when `core.files` is
     /// wired (`lib_moves_service`).
     pub(super) library_moves: OnceCell<Rc<super::lib_moves_service::LibraryMoves>>,
@@ -144,6 +146,7 @@ impl core::fmt::Debug for HostServices {
             .field("sockets", &self.sockets.get().is_some())
             .field("work", &self.work.get().is_some())
             .field("secrets", &self.secrets.get().is_some())
+            .field("crypto", &self.crypto.get().is_some())
             .finish()
     }
 }
@@ -173,6 +176,7 @@ impl HostServices {
             work: OnceCell::new(),
             work_later: Cell::new(None),
             secrets: OnceCell::new(),
+            crypto: OnceCell::new(),
             library_moves: OnceCell::new(),
             busy: OnceCell::new(),
             data_plugins: OnceCell::new(),
@@ -901,6 +905,18 @@ impl HostServices {
 
     pub(crate) fn secrets(&self) -> Option<&SecretsServices> {
         self.secrets.get()
+    }
+
+    /// Wire `core.crypto` once.
+    pub(crate) fn wire_crypto(
+        &self,
+        host: Rc<dyn super::crypto_service::CryptoHost>,
+    ) -> Result<(), i32> {
+        self.crypto.set(host).map_err(|_| ERR_STATE)
+    }
+
+    pub(crate) fn crypto(&self) -> Option<&dyn super::crypto_service::CryptoHost> {
+        self.crypto.get().map(|host| &**host)
     }
 
     /// The `core.format` calls under way: the document service enters one

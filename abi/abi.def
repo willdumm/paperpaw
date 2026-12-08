@@ -15377,6 +15377,44 @@
           "max_bytes": 0
         }
       ]
+    },
+    {
+      "id": 1184,
+      "name": "service.cry_aes",
+      "since": 1,
+      "fields": [
+        {"name": "flags", "type": "u32", "since": 1, "optional": false, "ordinal": null, "default": null, "max_bytes": 0},
+        {"name": "key", "type": "bytes", "since": 1, "optional": false, "ordinal": null, "default": null, "max_bytes": 32, "secret": true},
+        {"name": "iv", "type": "bytes", "since": 1, "optional": false, "ordinal": null, "default": null, "max_bytes": 16},
+        {"name": "data", "type": "bytes", "since": 1, "optional": false, "ordinal": null, "default": null, "max_bytes": 3584, "secret": true}
+      ]
+    },
+    {
+      "id": 1185,
+      "name": "service.cry_rsa_private",
+      "since": 1,
+      "fields": [
+        {"name": "op", "type": "u32", "since": 1, "optional": false, "ordinal": null, "default": null, "max_bytes": 0},
+        {"name": "key", "type": "bytes", "since": 1, "optional": false, "ordinal": null, "default": null, "max_bytes": 1600, "secret": true},
+        {"name": "data", "type": "bytes", "since": 1, "optional": false, "ordinal": null, "default": null, "max_bytes": 512}
+      ]
+    },
+    {
+      "id": 1186,
+      "name": "service.cry_rsa_public",
+      "since": 1,
+      "fields": [
+        {"name": "key", "type": "bytes", "since": 1, "optional": false, "ordinal": null, "default": null, "max_bytes": 2048},
+        {"name": "data", "type": "bytes", "since": 1, "optional": false, "ordinal": null, "default": null, "max_bytes": 512, "secret": true}
+      ]
+    },
+    {
+      "id": 1187,
+      "name": "service.cry_bytes",
+      "since": 1,
+      "fields": [
+        {"name": "data", "type": "bytes", "since": 1, "optional": false, "ordinal": null, "default": null, "max_bytes": 3584, "secret": true}
+      ]
     }
   ],
   "statuses": [
@@ -15709,6 +15747,13 @@
       },
       {
         "key": "core.sockets",
+        "major": 1,
+        "semantic_revision": 0,
+        "min_table_bytes": 0,
+        "since": 1
+      },
+      {
+        "key": "core.crypto",
         "major": 1,
         "semantic_revision": 0,
         "min_table_bytes": 0,

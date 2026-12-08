@@ -1,0 +1,57 @@
+{
+  "key": "core.crypto",
+  "major": 1,
+  "revision": 0,
+  "since": 1,
+  "test_only": false,
+  "ops": [
+    {
+      "id": 1,
+      "name": "aes_cbc",
+      "since": 0,
+      "effect": "query",
+      "feature": null,
+      "input": [
+        "service.cry_aes"
+      ],
+      "reply": [
+        "service.cry_bytes"
+      ],
+      "max_input": 3776,
+      "max_reply": 3712,
+      "bound": "none"
+    },
+    {
+      "id": 2,
+      "name": "rsa_private",
+      "since": 0,
+      "effect": "query",
+      "feature": null,
+      "input": [
+        "service.cry_rsa_private"
+      ],
+      "reply": [
+        "service.cry_bytes"
+      ],
+      "max_input": 2240,
+      "max_reply": 640,
+      "bound": "none"
+    },
+    {
+      "id": 3,
+      "name": "rsa_public",
+      "since": 0,
+      "effect": "query",
+      "feature": null,
+      "input": [
+        "service.cry_rsa_public"
+      ],
+      "reply": [
+        "service.cry_bytes"
+      ],
+      "max_input": 2752,
+      "max_reply": 640,
+      "bound": "none"
+    }
+  ]
+}

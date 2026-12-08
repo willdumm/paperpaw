@@ -130,7 +130,7 @@ class MetadataSchemaTests(unittest.TestCase):
         # has no call table (min_table_bytes 0); a table has its size word.
         services = self.schema['metadata']['services']
         self.assertEqual(sorted(item['key'] for item in services),
-                         ['core.device', 'core.document', 'core.files', 'core.library', 'core.lookup',
+                         ['core.crypto', 'core.device', 'core.document', 'core.files', 'core.library', 'core.lookup',
                           'core.net', 'core.plugin', 'core.plugin-usage', 'core.registry',
                           'core.secrets', 'core.sockets', 'core.test-echo', 'core.ui',
                           'core.usage', 'core.work', 'core.work-note'])

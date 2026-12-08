@@ -47,7 +47,7 @@ class ServiceTests(unittest.TestCase):
 
     def test_the_repository_schemas_load_and_emit(self):
         self.assertEqual([s['key'] for s in self.schema['services']],
-                         ['core.device', 'core.document', 'core.files', 'core.library', 'core.lookup',
+                         ['core.crypto', 'core.device', 'core.document', 'core.files', 'core.library', 'core.lookup',
                           'core.net', 'core.registry', 'core.secrets', 'core.sockets',
                           'core.test-echo', 'core.ui', 'core.work'])
         source = rust_services(self.schema)

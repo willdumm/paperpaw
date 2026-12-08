@@ -103,6 +103,8 @@ mod roots;
 mod safe_mode;
 #[cfg(feature = "ppn5")]
 mod secrets;
+#[cfg(feature = "ppn5")]
+mod crypto;
 mod serve;
 #[cfg(feature = "ppn5")]
 mod serve7;

@@ -46,15 +46,21 @@ impl ServiceRegistry {
         // New service families add only their implemented backends here. Schema
         // presence alone is not implementation, and test schemas stay refused.
         use crate::abi7::services_wire::{
-            core_device_v1, core_document_v1, core_files_v1, core_library_v1, core_lookup_v1,
-            core_net_v1, core_registry_v1, core_secrets_v1, core_sockets_v1, core_ui_v1,
-            core_work_v1, service_schema,
+            core_crypto_v1, core_device_v1, core_document_v1, core_files_v1, core_library_v1,
+            core_lookup_v1, core_net_v1, core_registry_v1, core_secrets_v1, core_sockets_v1,
+            core_ui_v1, core_work_v1, service_schema,
         };
         use crate::native_host::{
-            device_service, doc_service, files_service, lib_service, lookup_service, net_service,
-            registry_service, secrets_service, sock_service, ui_service, work_service,
+            crypto_service, device_service, doc_service, files_service, lib_service,
+            lookup_service, net_service, registry_service, secrets_service, sock_service,
+            ui_service, work_service,
         };
-        let implementations: [(&str, u16, Backend); 11] = [
+        let implementations: [(&str, u16, Backend); 12] = [
+            (
+                core_crypto_v1::KEY,
+                core_crypto_v1::MAJOR,
+                crypto_service::backend,
+            ),
             (
                 core_device_v1::KEY,
                 core_device_v1::MAJOR,

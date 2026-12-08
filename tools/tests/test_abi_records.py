@@ -336,7 +336,9 @@ class RecordsTests(unittest.TestCase):
                           ('service.doc_report', 1183),
                           ('command.redraw_area', 1596), ('command.pass_on', 1597),
                           ('event.display_changed', 112),
-                          ('command.show_again', 1598)])
+                          ('command.show_again', 1598), ('service.cry_aes', 1184),
+                          ('service.cry_rsa_private', 1185), ('service.cry_rsa_public', 1186),
+                          ('service.cry_bytes', 1187)])
         changed = copy.deepcopy(self.schema)
         for record in changed['records']:
             if record['id'] <= 3:

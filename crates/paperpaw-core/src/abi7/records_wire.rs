@@ -15200,6 +15200,242 @@ impl<'a> WireRecord<'a> for EventDisplayChanged {
         unsafe { fields_decode_as(&EVENT_DISPLAY_CHANGED_FIELDS, body) }
     }
 }
+/// Wire tag of the `service.cry_aes` record.
+pub const SERVICE_CRY_AES_TAG: u32 = 1184;
+/// Maximum bytes of `service.cry_aes.key`.
+pub const SERVICE_CRY_AES_KEY_MAX_BYTES: usize = 32;
+/// Maximum bytes of `service.cry_aes.iv`.
+pub const SERVICE_CRY_AES_IV_MAX_BYTES: usize = 16;
+/// Maximum bytes of `service.cry_aes.data`.
+pub const SERVICE_CRY_AES_DATA_MAX_BYTES: usize = 3584;
+
+/// The `service.cry_aes` record, borrowed from its batch.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct ServiceCryAes<'a> {
+    /// Little-endian u32.
+    pub flags: u32,
+    /// Opaque bytes, at most 32.
+    pub key: &'a [u8],
+    /// Opaque bytes, at most 16.
+    pub iv: &'a [u8],
+    /// Opaque bytes, at most 3584.
+    pub data: &'a [u8],
+}
+
+impl core::fmt::Debug for ServiceCryAes<'_> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("ServiceCryAes")
+            .field("flags", &self.flags)
+            .field("key", &"..")
+            .field("iv", &self.iv)
+            .field("data", &"..")
+            .finish()
+    }
+}
+
+wire_fields! {
+    /// The fields of `service.cry_aes` as the codec walks them.
+    SERVICE_CRY_AES_FIELDS: [ServiceCryAes<'static>; 4] {
+        flags: u32, 0, 0;
+        key: bytes, 0, 32;
+        iv: bytes, 0, 16;
+        data: bytes, 0, 3584;
+    }
+}
+
+impl<'a> WireEncode for ServiceCryAes<'a> {
+    fn wire_tag(&self) -> u32 {
+        SERVICE_CRY_AES_TAG
+    }
+
+    fn wire_body_len(&self) -> Result<usize, i32> {
+        // SAFETY: `SERVICE_CRY_AES_FIELDS` is the table of this struct.
+        unsafe { fields_len_of(&SERVICE_CRY_AES_FIELDS, self) }
+    }
+
+    fn wire_write(&self, out: &mut [u8], offset: &mut usize, _: seal::Seal) {
+        // SAFETY: `SERVICE_CRY_AES_FIELDS` is the table of this struct.
+        unsafe { fields_write_of(&SERVICE_CRY_AES_FIELDS, self, out, offset) }
+    }
+}
+
+impl<'a> WireRecord<'a> for ServiceCryAes<'a> {
+    const TAG: u32 = SERVICE_CRY_AES_TAG;
+
+    fn decode_body(body: &'a [u8]) -> Result<Self, i32> {
+        // SAFETY: `SERVICE_CRY_AES_FIELDS` is the table of this struct; it borrows from `body`.
+        unsafe { fields_decode_as(&SERVICE_CRY_AES_FIELDS, body) }
+    }
+}
+/// Wire tag of the `service.cry_rsa_private` record.
+pub const SERVICE_CRY_RSA_PRIVATE_TAG: u32 = 1185;
+/// Maximum bytes of `service.cry_rsa_private.key`.
+pub const SERVICE_CRY_RSA_PRIVATE_KEY_MAX_BYTES: usize = 1600;
+/// Maximum bytes of `service.cry_rsa_private.data`.
+pub const SERVICE_CRY_RSA_PRIVATE_DATA_MAX_BYTES: usize = 512;
+
+/// The `service.cry_rsa_private` record, borrowed from its batch.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct ServiceCryRsaPrivate<'a> {
+    /// Little-endian u32.
+    pub op: u32,
+    /// Opaque bytes, at most 1600.
+    pub key: &'a [u8],
+    /// Opaque bytes, at most 512.
+    pub data: &'a [u8],
+}
+
+impl core::fmt::Debug for ServiceCryRsaPrivate<'_> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("ServiceCryRsaPrivate")
+            .field("op", &self.op)
+            .field("key", &"..")
+            .field("data", &self.data)
+            .finish()
+    }
+}
+
+wire_fields! {
+    /// The fields of `service.cry_rsa_private` as the codec walks them.
+    SERVICE_CRY_RSA_PRIVATE_FIELDS: [ServiceCryRsaPrivate<'static>; 3] {
+        op: u32, 0, 0;
+        key: bytes, 0, 1600;
+        data: bytes, 0, 512;
+    }
+}
+
+impl<'a> WireEncode for ServiceCryRsaPrivate<'a> {
+    fn wire_tag(&self) -> u32 {
+        SERVICE_CRY_RSA_PRIVATE_TAG
+    }
+
+    fn wire_body_len(&self) -> Result<usize, i32> {
+        // SAFETY: `SERVICE_CRY_RSA_PRIVATE_FIELDS` is the table of this struct.
+        unsafe { fields_len_of(&SERVICE_CRY_RSA_PRIVATE_FIELDS, self) }
+    }
+
+    fn wire_write(&self, out: &mut [u8], offset: &mut usize, _: seal::Seal) {
+        // SAFETY: `SERVICE_CRY_RSA_PRIVATE_FIELDS` is the table of this struct.
+        unsafe { fields_write_of(&SERVICE_CRY_RSA_PRIVATE_FIELDS, self, out, offset) }
+    }
+}
+
+impl<'a> WireRecord<'a> for ServiceCryRsaPrivate<'a> {
+    const TAG: u32 = SERVICE_CRY_RSA_PRIVATE_TAG;
+
+    fn decode_body(body: &'a [u8]) -> Result<Self, i32> {
+        // SAFETY: `SERVICE_CRY_RSA_PRIVATE_FIELDS` is the table of this struct; it borrows from `body`.
+        unsafe { fields_decode_as(&SERVICE_CRY_RSA_PRIVATE_FIELDS, body) }
+    }
+}
+/// Wire tag of the `service.cry_rsa_public` record.
+pub const SERVICE_CRY_RSA_PUBLIC_TAG: u32 = 1186;
+/// Maximum bytes of `service.cry_rsa_public.key`.
+pub const SERVICE_CRY_RSA_PUBLIC_KEY_MAX_BYTES: usize = 2048;
+/// Maximum bytes of `service.cry_rsa_public.data`.
+pub const SERVICE_CRY_RSA_PUBLIC_DATA_MAX_BYTES: usize = 512;
+
+/// The `service.cry_rsa_public` record, borrowed from its batch.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct ServiceCryRsaPublic<'a> {
+    /// Opaque bytes, at most 2048.
+    pub key: &'a [u8],
+    /// Opaque bytes, at most 512.
+    pub data: &'a [u8],
+}
+
+impl core::fmt::Debug for ServiceCryRsaPublic<'_> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("ServiceCryRsaPublic")
+            .field("key", &self.key)
+            .field("data", &"..")
+            .finish()
+    }
+}
+
+wire_fields! {
+    /// The fields of `service.cry_rsa_public` as the codec walks them.
+    SERVICE_CRY_RSA_PUBLIC_FIELDS: [ServiceCryRsaPublic<'static>; 2] {
+        key: bytes, 0, 2048;
+        data: bytes, 0, 512;
+    }
+}
+
+impl<'a> WireEncode for ServiceCryRsaPublic<'a> {
+    fn wire_tag(&self) -> u32 {
+        SERVICE_CRY_RSA_PUBLIC_TAG
+    }
+
+    fn wire_body_len(&self) -> Result<usize, i32> {
+        // SAFETY: `SERVICE_CRY_RSA_PUBLIC_FIELDS` is the table of this struct.
+        unsafe { fields_len_of(&SERVICE_CRY_RSA_PUBLIC_FIELDS, self) }
+    }
+
+    fn wire_write(&self, out: &mut [u8], offset: &mut usize, _: seal::Seal) {
+        // SAFETY: `SERVICE_CRY_RSA_PUBLIC_FIELDS` is the table of this struct.
+        unsafe { fields_write_of(&SERVICE_CRY_RSA_PUBLIC_FIELDS, self, out, offset) }
+    }
+}
+
+impl<'a> WireRecord<'a> for ServiceCryRsaPublic<'a> {
+    const TAG: u32 = SERVICE_CRY_RSA_PUBLIC_TAG;
+
+    fn decode_body(body: &'a [u8]) -> Result<Self, i32> {
+        // SAFETY: `SERVICE_CRY_RSA_PUBLIC_FIELDS` is the table of this struct; it borrows from `body`.
+        unsafe { fields_decode_as(&SERVICE_CRY_RSA_PUBLIC_FIELDS, body) }
+    }
+}
+/// Wire tag of the `service.cry_bytes` record.
+pub const SERVICE_CRY_BYTES_TAG: u32 = 1187;
+/// Maximum bytes of `service.cry_bytes.data`.
+pub const SERVICE_CRY_BYTES_DATA_MAX_BYTES: usize = 3584;
+
+/// The `service.cry_bytes` record, borrowed from its batch.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub struct ServiceCryBytes<'a> {
+    /// Opaque bytes, at most 3584.
+    pub data: &'a [u8],
+}
+
+impl core::fmt::Debug for ServiceCryBytes<'_> {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("ServiceCryBytes")
+            .field("data", &"..")
+            .finish()
+    }
+}
+
+wire_fields! {
+    /// The fields of `service.cry_bytes` as the codec walks them.
+    SERVICE_CRY_BYTES_FIELDS: [ServiceCryBytes<'static>; 1] {
+        data: bytes, 0, 3584;
+    }
+}
+
+impl<'a> WireEncode for ServiceCryBytes<'a> {
+    fn wire_tag(&self) -> u32 {
+        SERVICE_CRY_BYTES_TAG
+    }
+
+    fn wire_body_len(&self) -> Result<usize, i32> {
+        // SAFETY: `SERVICE_CRY_BYTES_FIELDS` is the table of this struct.
+        unsafe { fields_len_of(&SERVICE_CRY_BYTES_FIELDS, self) }
+    }
+
+    fn wire_write(&self, out: &mut [u8], offset: &mut usize, _: seal::Seal) {
+        // SAFETY: `SERVICE_CRY_BYTES_FIELDS` is the table of this struct.
+        unsafe { fields_write_of(&SERVICE_CRY_BYTES_FIELDS, self, out, offset) }
+    }
+}
+
+impl<'a> WireRecord<'a> for ServiceCryBytes<'a> {
+    const TAG: u32 = SERVICE_CRY_BYTES_TAG;
+
+    fn decode_body(body: &'a [u8]) -> Result<Self, i32> {
+        // SAFETY: `SERVICE_CRY_BYTES_FIELDS` is the table of this struct; it borrows from `body`.
+        unsafe { fields_decode_as(&SERVICE_CRY_BYTES_FIELDS, body) }
+    }
+}
 
 /// A registration or declaration record, borrowed from one validated batch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -15745,6 +15981,14 @@ pub enum Record<'a> {
     ServiceDocReport(ServiceDocReport<'a>),
     /// A `EventDisplayChanged` record.
     EventDisplayChanged(EventDisplayChanged),
+    /// A `ServiceCryAes` record.
+    ServiceCryAes(ServiceCryAes<'a>),
+    /// A `ServiceCryRsaPrivate` record.
+    ServiceCryRsaPrivate(ServiceCryRsaPrivate<'a>),
+    /// A `ServiceCryRsaPublic` record.
+    ServiceCryRsaPublic(ServiceCryRsaPublic<'a>),
+    /// A `ServiceCryBytes` record.
+    ServiceCryBytes(ServiceCryBytes<'a>),
 }
 
 impl<'a> Reader<'a> {
@@ -16056,6 +16300,10 @@ fn record_decode<'a>(tag: u32, body: &mut Reader<'a>) -> Result<Record<'a>, i32>
         EVENT_DOCUMENT_CHANGED_TAG => Record::EventDocumentChanged(body.decode()?),
         SERVICE_DOC_REPORT_TAG => Record::ServiceDocReport(body.decode()?),
         EVENT_DISPLAY_CHANGED_TAG => Record::EventDisplayChanged(body.decode()?),
+        SERVICE_CRY_AES_TAG => Record::ServiceCryAes(body.decode()?),
+        SERVICE_CRY_RSA_PRIVATE_TAG => Record::ServiceCryRsaPrivate(body.decode()?),
+        SERVICE_CRY_RSA_PUBLIC_TAG => Record::ServiceCryRsaPublic(body.decode()?),
+        SERVICE_CRY_BYTES_TAG => Record::ServiceCryBytes(body.decode()?),
         _ => return Err(-1),
     })
 }
@@ -16403,6 +16651,10 @@ impl Record<'_> {
             Record::EventDocumentChanged(record) => record,
             Record::ServiceDocReport(record) => record,
             Record::EventDisplayChanged(record) => record,
+            Record::ServiceCryAes(record) => record,
+            Record::ServiceCryRsaPrivate(record) => record,
+            Record::ServiceCryRsaPublic(record) => record,
+            Record::ServiceCryBytes(record) => record,
         }
     }
 }
@@ -16683,7 +16935,7 @@ where
 }
 
 /// The tags of the declared records, ascending (registrations are named by their constants).
-const RECORD_TAGS: [u16; 269] = [
+const RECORD_TAGS: [u16; 273] = [
     5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29,
     30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 48, 49, 50, 51, 52, 64, 65,
     66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 84, 85, 86, 87, 88, 89, 90,
@@ -16698,7 +16950,8 @@ const RECORD_TAGS: [u16; 269] = [
     1123, 1124, 1125, 1126, 1127, 1128, 1129, 1130, 1131, 1132, 1133, 1134, 1135, 1136, 1137, 1138,
     1139, 1140, 1141, 1142, 1143, 1144, 1145, 1146, 1147, 1148, 1149, 1150, 1151, 1152, 1153, 1154,
     1155, 1156, 1157, 1158, 1159, 1160, 1161, 1162, 1163, 1164, 1165, 1166, 1167, 1168, 1169, 1170,
-    1171, 1172, 1173, 1174, 1175, 1176, 1177, 1178, 1179, 1180, 1181, 1182, 1183,
+    1171, 1172, 1173, 1174, 1175, 1176, 1177, 1178, 1179, 1180, 1181, 1182, 1183, 1184, 1185, 1186,
+    1187,
 ];
 
 /// Whether `tag` names a record of this codec ([`Record`]), without decoding anything: a
@@ -17089,6 +17342,9 @@ fn host_decode<'a>(tag: u32, body: &mut Reader<'a>) -> Result<Record<'a>, i32> {
         SERVICE_SOCK_PORT_TAG => Record::ServiceSockPort(body.decode()?),
         SERVICE_LIB_FIELD_PAGE_TAG => Record::ServiceLibFieldPage(body.decode()?),
         SERVICE_DOC_REPORT_TAG => Record::ServiceDocReport(body.decode()?),
+        SERVICE_CRY_AES_TAG => Record::ServiceCryAes(body.decode()?),
+        SERVICE_CRY_RSA_PRIVATE_TAG => Record::ServiceCryRsaPrivate(body.decode()?),
+        SERVICE_CRY_RSA_PUBLIC_TAG => Record::ServiceCryRsaPublic(body.decode()?),
         EVENT_TICK_TAG
         | EVENT_STARTED_TAG
         | EVENT_RESUME_TAG
@@ -17241,7 +17497,8 @@ fn host_decode<'a>(tag: u32, body: &mut Reader<'a>) -> Result<Record<'a>, i32> {
         | EVENT_LOOKUP_READY_TAG
         | EVENT_SCREEN_HIDDEN_TAG
         | EVENT_DOCUMENT_CHANGED_TAG
-        | EVENT_DISPLAY_CHANGED_TAG => return Err(-2),
+        | EVENT_DISPLAY_CHANGED_TAG
+        | SERVICE_CRY_BYTES_TAG => return Err(-2),
         _ => return Err(-1),
     })
 }

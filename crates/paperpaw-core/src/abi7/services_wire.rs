@@ -74,6 +74,59 @@ pub fn service_schema(key: &str, major: u16) -> Option<&'static ServiceSchema> {
 /// Every call service schema, sorted by key and major.
 pub static SERVICES: &[ServiceSchema] = &[
     ServiceSchema {
+        key: "core.crypto",
+        major: 1,
+        revision: 0,
+        test_only: false,
+        ops: &[
+            ServiceOp {
+                id: 1,
+                name: "aes_cbc",
+                since: 0,
+                mutates: false,
+                feature: None,
+                input: &[1184],
+                reply: &[1187],
+                max_input: 3776,
+                max_reply: 3712,
+                bound: ServiceBound::None,
+                input_rows: 1,
+                paged: false,
+                reply_rows: 0,
+            },
+            ServiceOp {
+                id: 2,
+                name: "rsa_private",
+                since: 0,
+                mutates: false,
+                feature: None,
+                input: &[1185],
+                reply: &[1187],
+                max_input: 2240,
+                max_reply: 640,
+                bound: ServiceBound::None,
+                input_rows: 1,
+                paged: false,
+                reply_rows: 0,
+            },
+            ServiceOp {
+                id: 3,
+                name: "rsa_public",
+                since: 0,
+                mutates: false,
+                feature: None,
+                input: &[1186],
+                reply: &[1187],
+                max_input: 2752,
+                max_reply: 640,
+                bound: ServiceBound::None,
+                input_rows: 1,
+                paged: false,
+                reply_rows: 0,
+            },
+        ],
+    },
+    ServiceSchema {
         key: "core.device",
         major: 1,
         revision: 0,
@@ -2210,6 +2263,22 @@ pub static SERVICES: &[ServiceSchema] = &[
         ],
     },
 ];
+
+/// Constants of `core.crypto` major 1.
+pub mod core_crypto_v1 {
+    /// Service key.
+    pub const KEY: &str = "core.crypto";
+    /// Major version.
+    pub const MAJOR: u16 = 1;
+    /// Highest revision.
+    pub const REVISION: u16 = 0;
+    /// Operation `aes_cbc`.
+    pub const OP_AES_CBC: u32 = 1;
+    /// Operation `rsa_private`.
+    pub const OP_RSA_PRIVATE: u32 = 2;
+    /// Operation `rsa_public`.
+    pub const OP_RSA_PUBLIC: u32 = 3;
+}
 
 /// Constants of `core.device` major 1.
 pub mod core_device_v1 {

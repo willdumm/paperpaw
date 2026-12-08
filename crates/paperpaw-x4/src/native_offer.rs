@@ -22,7 +22,8 @@ pub struct Wired {
     pub work: bool,
     /// `core.document`, `core.library` and `core.files` (the card's three).
     pub card: bool,
-    /// `core.secrets` (the device's, sealed with its key).
+    /// `core.secrets` (the device's, sealed with its key) and `core.crypto`,
+    /// wired together.
     pub secrets: bool,
     /// `core.lookup` (the dictionaries' query service): offered to the plugins
     /// linked into the firmware, never to a plugin file on the card.
@@ -67,7 +68,7 @@ const fn services_len(secrets: bool, work: bool, card: bool, lookup: bool) -> us
         + DEVICE_SERVICES.len()
         + 2
         + lookup as usize
-        + secrets as usize
+        + 2 * secrets as usize
         + 3 * work as usize
         + 3 * card as usize
 }
@@ -93,11 +94,12 @@ const fn build_services<const N: usize>(
         at += 1;
         i += 1;
     }
-    let keys: [(bool, &str); 10] = [
+    let keys: [(bool, &str); 11] = [
         (true, "core.ui"),
         (true, "core.registry"),
         (lookup, "core.lookup"),
         (secrets, "core.secrets"),
+        (secrets, "core.crypto"),
         (work, "core.work"),
         (work, "core.net"),
         (work, "core.sockets"),
@@ -385,7 +387,7 @@ mod tests {
             services.push(("core.lookup", 1));
         }
         for (on, keys) in [
-            (wired.secrets, &["core.secrets"][..]),
+            (wired.secrets, &["core.secrets", "core.crypto"][..]),
             (wired.work, &["core.work", "core.net", "core.sockets"][..]),
             (
                 wired.card,
@@ -434,9 +436,11 @@ mod tests {
     fn nothing_wired_offers_no_family_and_every_one_wired_offers_all() {
         let bare = services(Wired::default());
         let all = services(Wired::ALL);
-        assert_eq!(all.len(), bare.len() + 8);
+        assert_eq!(all.len(), bare.len() + 9);
         assert!(bare.iter().any(|s| s.key == "core.ui"));
         assert!(!bare.iter().any(|s| s.key == "core.secrets"));
+        assert!(!bare.iter().any(|s| s.key == "core.crypto"));
+        assert!(all.iter().any(|s| s.key == "core.crypto"));
         assert!(all.iter().any(|s| s.key == "core.library"));
         assert!(features(Wired::ALL).iter().any(|f| f.key == "uses.library"));
         assert!(

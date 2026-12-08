@@ -36,6 +36,7 @@ mod secrets;
 mod sockets;
 #[path = "shell_wiring/work.rs"]
 mod work;
+pub use super::crypto_service::{CryptoHost, RsaPrivate};
 pub use super::lib_reads::CatalogEnv;
 pub use super::plugin_heap::{PLUGIN_HEAP_LARGE, PLUGIN_HEAP_SMALL, default_plugin_heap};
 pub use super::sock_service::{Connect, PeerInfo, SockTls, SockTransport, TlsOpen, TlsPin};
@@ -73,6 +74,8 @@ pub struct HostWiring {
     /// `core.lookup`.
     lookup: bool,
     secrets: Option<SecretsInputs>,
+    /// `core.crypto`: the shell's primitives.
+    crypto: Option<Rc<dyn CryptoHost>>,
     work: Option<WorkInputs>,
     /// The per-plugin heap budget the shell named.
     plugin_heap: Option<usize>,
@@ -91,6 +94,7 @@ impl core::fmt::Debug for HostWiring {
             .field("library", &self.library.is_some())
             .field("lookup", &self.lookup)
             .field("secrets", &self.secrets.is_some())
+            .field("crypto", &self.crypto.is_some())
             .field("work", &self.work.is_some())
             .field("plugin_heap", &self.plugin_heap)
             .finish()
@@ -280,6 +284,14 @@ impl HostWiring {
         self
     }
 
+    /// `core.crypto`: AES-CBC and RSA with keys the plugins pass
+    /// ([`CryptoHost`]). The service keeps nothing between calls.
+    #[must_use]
+    pub fn crypto(mut self, host: Rc<dyn CryptoHost>) -> Self {
+        self.crypto = Some(host);
+        self
+    }
+
     /// `core.work`: declared background work, over the device's clock and
     /// radio ([`WorkInputs`]). Core owns the scheduler and composes the rest
     /// (the user's power level, the plugins' network settings, who
@@ -460,6 +472,7 @@ impl HostResources {
             || (wiring.sockets.is_some() && hosts.sockets_wired())
             || (wiring.ui.is_some() && hosts.ui().is_some())
             || (wiring.secrets.is_some() && hosts.secrets().is_some())
+            || (wiring.crypto.is_some() && hosts.crypto().is_some())
             || (wiring.work.is_some() && hosts.work_wired())
         {
             return Err(ERR_STATE);
@@ -540,6 +553,9 @@ impl HostResources {
         }
         if let Some(x4) = wiring.ui {
             wired.ui_skipped = wire_ui(hosts, x4)?;
+        }
+        if let Some(host) = wiring.crypto {
+            hosts.wire_crypto(host)?;
         }
         if let Some(inputs) = wiring.secrets {
             wired.secrets = Some(wire_secrets_host(hosts, inputs)?);
