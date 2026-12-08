@@ -1046,8 +1046,16 @@ fn a_uc8279_after_grays_turns_fast_and_does_not_flash() {
         let (old, new) = c.refreshed.last().unwrap();
         assert_eq!(old, new);
     }
-    // A gray page after grays: the waveform that does not flash first
-    // (42 bytes, the fast temperature, in a window), then the grays.
+    // The grays of the page shown in black and white: at once, no pass
+    // before them (it would show every gray black, a darker page).
+    d.write_gray_rows(0, gray_view(&gray_band())).unwrap();
+    let refreshes = c.borrow().refreshed.len();
+    d.refresh_gray().unwrap();
+    assert_eq!(c.borrow().refreshed.len(), refreshes + 1);
+    assert_eq!(c.borrow().last(0x20).unwrap()[..14], UC8279_GRAY_68[0][1..]);
+    // Grays again over grays (a screen that draws itself again): the
+    // waveform that does not flash first (42 bytes, the fast
+    // temperature, in a window), then the grays.
     d.write_gray_rows(0, gray_view(&gray_band())).unwrap();
     c.borrow_mut().temperatures.clear();
     let refreshes = c.borrow().refreshed.len();

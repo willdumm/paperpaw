@@ -54,10 +54,10 @@
 //! [`Display::set_panel_version`]): one set for 0x02 and 0x03, another
 //! for the rest; a panel of version 0x67 has none and shows no grays. A
 //! picture (more than a quarter of it gray) or a screen that cleans takes
-//! a slower set with four true tones. Before them, a page after grays
-//! comes from the page shown by the stock firmware's waveform that does
-//! not flash; after them, the next fast refresh drives every pixel once,
-//! still fast.
+//! a slower set with four true tones. A page shown in black and white
+//! takes them at once; grays over grays come first from the page shown
+//! by the stock firmware's waveform that does not flash. After them, the
+//! next fast refresh drives every pixel once, still fast.
 
 use alloc::vec;
 use alloc::vec::Vec;
@@ -921,7 +921,13 @@ where
     /// that does not flash; then the levels whole into both memories and
     /// the gray waveforms; then the frame into both again.
     fn gray_absolute(&mut self, first: Refresh) -> Result<(), Error> {
-        if first == Refresh::Fast && self.gray_once && self.old_valid {
+        if first == Refresh::Fast && self.old_valid && !self.gray_shown {
+            // The panel shows the screen in black and white (a book page
+            // turned, then its rest): the levels go on from it, as the
+            // FreeInk SDK's driver does. A pass before would show every
+            // gray black first, a darker page between the two.
+            self.wait()?;
+        } else if first == Refresh::Fast && self.gray_once && self.old_valid {
             self.settle()?;
         } else {
             self.refresh(first, false)?;
