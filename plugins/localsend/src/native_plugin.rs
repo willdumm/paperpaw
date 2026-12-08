@@ -107,6 +107,9 @@ pub struct NativeLocalSend {
     /// The name and fingerprint said to senders, made at the first serving.
     alias: String,
     fingerprint: String,
+    /// It serves HTTPS (LocalSend's "encryption"), where the device can; the
+    /// fingerprint is then the certificate's SHA-256.
+    secure: bool,
     /// The address served at (`192.168.1.20:53317`), and its port.
     address: String,
     port: u16,
@@ -287,7 +290,15 @@ impl NativeLocalSend {
         let server = Server::new(SERVER, protocol::PORT)?.max_body(MAX_SERVED_BODY)?;
         let (mut input, mut out) = (buffer(64)?, buffer(SERVE_OUT)?);
         let net = handle(&mut self.net, || Net::open(host))?;
-        match net.serve(host, &server, &mut input, &mut out) {
+        // HTTPS where the device serves it (the senders' default: their
+        // "encryption"), else plain HTTP.
+        self.secure = true;
+        let mut served = net.serve(host, &server.secure(), &mut input, &mut out);
+        if matches!(served, Err(Error::Unsupported)) {
+            self.secure = false;
+            served = net.serve(host, &server, &mut input, &mut out);
+        }
+        match served {
             Ok(()) => Ok(()),
             Err(Error::NoMemory) => Err(Error::NoMemory),
             Err(Error::Busy) => self.fail(host, "localsend.failed", "localsend.reason.busy"),
@@ -326,6 +337,9 @@ impl NativeLocalSend {
                     .rsplit_once(':')
                     .and_then(|(_, port)| port.parse().ok())
                     .unwrap_or(protocol::PORT);
+                if self.secure {
+                    self.identify(host)?;
+                }
                 self.alias = self.name(host)?;
                 self.ready(host)?;
                 self.announce(host)
@@ -343,6 +357,23 @@ impl NativeLocalSend {
                 self.fail(host, "localsend.stopped", key)
             }
             _ => Ok(()),
+        }
+    }
+
+    /// Over HTTPS the fingerprint is the certificate's SHA-256 (protocol
+    /// v2.2); where the host cannot tell it, the random one stays.
+    fn identify(&mut self, host: &Host<'_>) -> Result<(), Error> {
+        let Some(net) = &self.net else {
+            return Ok(());
+        };
+        let (mut input, mut out) = (buffer(64)?, buffer(SERVE_OUT)?);
+        match net.identity(host, SERVER, &mut input, &mut out) {
+            Ok(sha256) => {
+                self.fingerprint = protocol::hex(&sha256)?;
+                Ok(())
+            }
+            Err(Error::NoMemory) => Err(Error::NoMemory),
+            Err(_) => Ok(()),
         }
     }
 
@@ -368,7 +399,7 @@ impl NativeLocalSend {
             alias: &self.alias,
             fingerprint: &self.fingerprint,
             port: self.port,
-            https: false,
+            https: self.secure,
         }
     }
 
